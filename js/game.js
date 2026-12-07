@@ -522,7 +522,7 @@ function normalise(d) {
 export const Game = {
   start(saved) {
     S = normalise(saved);
-    Guide.init({ state: () => S, save: mark, levelOpen, sfx });
+    Guide.init({ state: () => S, save: mark, levelOpen, sfx, theme: () => THEMES[S.theme] });
     rollDay();
     applyTheme(S.theme);
     startLevel(ORDER.find(id => !S.stars[id]) || S.last || '1-1'); // pick up at the first room not yet beaten

@@ -14,8 +14,16 @@ export class Renderer {
     this.clock = new THREE.Clock();
     this.shake = 0; this.fx = [];
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host);
-    const loop = () => { this.frame(); requestAnimationFrame(loop); };
+    this.paused = false; // a paused renderer (the manual's, while it's closed) draws nothing
+    const loop = () => { if (!this.paused) this.frame(); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
+  }
+
+  // move the canvas into another element (the manual rebuilds its page on every flip)
+  attach(host) {
+    if (host === this.host) return;
+    this.ro.unobserve(this.host); this.host = host;
+    host.prepend(this.r.domElement); this.ro.observe(host); this.resize();
   }
 
   setTheme(th) { this.th = th; if (this.L) this.build(); }

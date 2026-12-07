@@ -1,9 +1,12 @@
 // New-player guide: an interactive coach (spotlight + speech bubble, advanced by doing the thing)
 // and a paged "owner's manual" styled like an old VCR booklet.
 import { t, onLang } from './i18n.js';
+import { Renderer } from './render.js';
+import { DEMOS, playTake } from './demos.js';
+import { sees } from './sim.js';
 
 const $ = s => document.querySelector(s);
-let api = null; // { state, save, levelOpen, sfx } from game.js
+let api = null; // { state, save, levelOpen, sfx, theme } from game.js
 
 /* ---------- coach ---------- */
 // Each script runs the first time its room starts. A step either waits for "next" or for a game event:
@@ -108,74 +111,114 @@ export const Guide = {
 };
 
 /* ---------- manual ---------- */
-// Little map diagrams: # wall, . floor, @ you, e echo, a plate, A closed door, O open door, o box, _ pit,
-// > laser (beam fills - cells), * gem, % exit, : footprints, ! bump/paradox mark, p pause mark.
-function grid(rows) {
-  const S = 26, w = Math.max(...rows.map(r => r.length)) * S, h = rows.length * S;
-  let g = '';
-  rows.forEach((row, y) => [...row].forEach((c, x) => {
-    const X = x * S, Y = y * S, cx = X + S / 2, cy = Y + S / 2;
-    g += c === '#' ? `<rect class="wall" x="${X}" y="${Y}" width="${S}" height="${S}"/>` : `<rect class="floor" x="${X}" y="${Y}" width="${S}" height="${S}"/>`;
-    const draw = {
-      '@': `<circle class="me" cx="${cx}" cy="${cy}" r="8"/>`,
-      e: `<circle class="echo" cx="${cx}" cy="${cy}" r="8"/>`,
-      a: `<circle class="plate" cx="${cx}" cy="${cy}" r="9"/>`,
-      A: `<rect class="door" x="${X + 3}" y="${Y + 3}" width="${S - 6}" height="${S - 6}" rx="2"/>`,
-      O: `<rect class="door open" x="${X + 3}" y="${Y + 3}" width="${S - 6}" height="${S - 6}" rx="2"/>`,
-      o: `<rect class="box" x="${X + 4}" y="${Y + 4}" width="${S - 8}" height="${S - 8}" rx="2"/>`,
-      _: `<rect class="pit" x="${X + 2}" y="${Y + 2}" width="${S - 4}" height="${S - 4}" rx="3"/>`,
-      '>': `<path class="laser" d="M${X + 5} ${Y + 6}L${X + S - 5} ${cy}L${X + 5} ${Y + S - 6}z"/>`,
-      '-': `<rect class="beam" x="${X}" y="${cy - 2}" width="${S}" height="4"/>`,
-      '*': `<path class="gem" d="M${cx} ${Y + 5}L${X + S - 6} ${cy}L${cx} ${Y + S - 5}L${X + 6} ${cy}z"/>`,
-      '%': `<circle class="exit" cx="${cx}" cy="${cy}" r="8"/>`,
-      ':': `<circle class="foot" cx="${cx}" cy="${cy}" r="2.5"/>`,
-      '!': `<circle class="echo" cx="${cx}" cy="${cy}" r="8"/><text class="mk bad" x="${cx}" y="${cy - 10}">!</text>`,
-      p: `<circle class="echo" cx="${cx}" cy="${cy}" r="8"/><text class="mk pz" x="${cx}" y="${cy - 10}">II</text>`,
-    }[c];
-    if (draw) g += draw;
-  }));
-  return `<svg class="ill" viewBox="0 -12 ${w} ${h + 12}" role="img" aria-hidden="true">${g}</svg>`;
-}
-// a strip of tape cells, like the deck's tracks; marks: {cut: idx} draws scissors, {now: idx} highlights
-function tape(cells, { now = -1, cut = -1, label = '1' } = {}) {
-  const S = 22, A = { U: '↑', D: '↓', L: '←', R: '→', W: '·' };
-  let g = `<rect class="tlab" x="0" y="0" width="30" height="${S}" rx="4"/><text class="tl" x="15" y="15">${label}</text>`;
-  [...cells].forEach((c, i) => {
-    const X = 36 + i * (S + 3);
-    g += `<rect class="tcell${i === now ? ' now' : ''}${i === cut ? ' cut' : ''}" x="${X}" y="0" width="${S}" height="${S}" rx="3"/><text class="tc" x="${X + S / 2}" y="15">${A[c] || ''}</text>`;
-    if (i === cut) g += `<text class="sc" x="${X + S / 2}" y="${S + 16}">✂</text>`;
-  });
-  return `<svg class="ill tape" viewBox="0 0 ${36 + cells.length * (S + 3)} ${cut >= 0 ? S + 22 : S + 4}" aria-hidden="true">${g}</svg>`;
-}
-const stars = `<svg class="ill" viewBox="0 0 150 44" aria-hidden="true">${[0, 1, 2].map(i => `<path class="gem" transform="translate(${8 + i * 48} 2)" d="M18 2l5 10 11 1.5-8 7.5 2 11L18 27 8 32l2-11-8-7.5L13 12z"/>`).join('')}</svg>`;
+// Each page plays a little scripted room in real 3D, like a demo tape in the VCR (see demos.js).
+const PAGES = [{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 5 }, { k: 6 }, { k: 7 }, { k: 8, lock: '5-1' }, { k: 9, lock: '6-1' }, { k: 10 }];
+const ARW = { U: '↑', D: '↓', L: '←', R: '→', W: '·' };
+const TICK = 480, HOLD = 4; // ms per step; steps to hold the last frame before the next take
+const hex = n => '#' + n.toString(16).padStart(6, '0');
+const pad2 = n => String(n).padStart(2, '0');
 
-const PAGES = [
-  { k: 1, fig: () => grid(['########', '#@::::%#', '########']) },
-  { k: 2, fig: () => grid(['#######', '#e:::a#', '#.#####', '#@::A%#', '#######']) },
-  { k: 3, fig: () => tape('RRRDWWR', { now: 3 }) + tape('RRD', { now: 3, label: 'ME' }) },
-  { k: 4, fig: () => grid(['#######', '#....e#', '#.###a#', '#@::O%#', '#######']) },
-  { k: 5, fig: () => grid(['########', '#@:o_.%#', '#>--o..#', '########']) },
-  { k: 6, fig: () => grid(['######', '#.!_.#', '#@...#', '######']) },
-  { k: 7, fig: () => stars },
-  { k: 8, lock: '5-1', fig: () => tape('RRRWR', { cut: 4, label: 'Y1' }) },
-  { k: 9, lock: '6-1', fig: () => grid(['########', '#@...p.#', '########', '#@.#.e.#', '########']) },
-  { k: 10, fig: () => `<svg class="ill" viewBox="0 0 160 70" aria-hidden="true"><rect class="wall" x="10" y="10" width="140" height="52" rx="6"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<rect class="${i < 4 ? 'plate' : 'floor'}" x="${18 + i * 19}" y="30" width="15" height="22" rx="3"/>`).join('')}<rect class="door" x="10" y="10" width="140" height="12" rx="6"/></svg>` },
-];
+let view = null; // the manual's own renderer, made on first open
+let vid = null;  // { takes, ti, cur: playTake result, tick, hold, playing, timer, mapKey }
+
+function tv() {
+  if (!view) { view = new Renderer(document.createElement('div')); view.paused = true; }
+  return view;
+}
+
+function loadTake(ti) {
+  const tk = vid.takes[ti], r = tv(), th = api.theme();
+  vid.ti = ti; vid.cur = playTake(tk); vid.tick = 0; vid.hold = 0;
+  const key = tk.map.join('/');
+  if (r.th !== th) { r.th = th; vid.mapKey = null; }
+  if (vid.mapKey !== key) { r.load(vid.cur.L); vid.mapKey = key; }
+  r.setActors(vid.cur.echoes.length + 1);
+  r.setState(vid.cur.states[0], true);
+  osd();
+}
+
+function stepVid() {
+  const c = vid.cur;
+  if (vid.tick < c.states.length - 1) { vid.tick++; view.setState(c.states[vid.tick]); }
+  else if (++vid.hold > HOLD) { loadTake((vid.ti + 1) % vid.takes.length); return; }
+  osd();
+}
+
+function play(on) {
+  vid.playing = on; clearInterval(vid.timer);
+  if (on) vid.timer = setInterval(stepVid, TICK);
+  const b = $('#vPlay');
+  b.textContent = on ? '❚❚' : '▶'; b.setAttribute('aria-label', t(on ? 'v.pause' : 'v.play'));
+  $('#vMode').textContent = on ? '▶ PLAY' : '❚❚ PAUSE';
+  $('#vTv').classList.toggle('still', !on);
+}
+
+function stopVid() { if (vid) clearInterval(vid.timer); vid = null; if (view) view.paused = true; }
+
+// the overlay on the picture: timecode, take caption, end card, star lamps, tape tracks
+function osd() {
+  const tk = vid.takes[vid.ti], c = vid.cur, st = c.states[vid.tick], last = vid.tick === c.states.length - 1;
+  $('#vTc').textContent = 'SP 0:00:' + pad2(vid.tick);
+  $('#vTake').textContent = tk.label ? t(tk.label) : '';
+  $('#vBar').style.width = (vid.tick / (c.states.length - 1)) * 100 + '%';
+  const end = last && c.how !== 'end' ? c.how : '';
+  $('#vEnd').textContent = end ? t('v.' + end) : '';
+  $('#vEnd').className = 'vend' + (end ? ' on ' + end : '');
+  if (tk.stars) {
+    const lit = [last && st.win, last && st.win && vid.tick <= tk.stars, st.gem];
+    $('#vStars').innerHTML = ['v.s1', 'v.s2', 'v.s3'].map((k, i) => `<span class="${lit[i] ? 'on' : ''}"><b>★</b>${t(k, { n: tk.stars })}</span>`).join('');
+  }
+  if (tk.strip) strip(tk, c, st);
+}
+
+function strip(tk, c, st) {
+  const N = tk.me.length, cols = api.theme().echoes, live = vid.tick < c.states.length - 1;
+  const rows = c.echoes.map((tape, i) => {
+    const done = new Set(), bk = new Set();
+    for (let s = 1; s <= vid.tick; s++) { const p = c.states[s].played[i]; if (p >= 0) { done.add(p); if (c.states[s].actors[i].blocked) bk.add(p); } }
+    const eye = c.L.observe && live && sees(c.L, st, st.actors[i]), lk = !!tk.cut;
+    const cells = Array.from({ length: N }, (_, j) => `<i class="${done.has(j) ? 'p' : ''}${live && j === st.ptr[i] ? ' now' : ''}${bk.has(j) ? ' bk' : ''}${lk && tk.cut[0] === i && tk.cut[1] === j ? ' cutat' : ''}">${ARW[tape[j]] || ''}</i>`).join('');
+    return `<div class="trk${lk ? ' lk' : ''}${eye ? ' eye' : ''}" style="--c:${hex(cols[i % 4])}"><span class="th">${eye ? '⏸' : lk ? t('trkY', { n: i + 1 }) : i + 1}</span><div class="cells">${cells}</div></div>`;
+  }).join('');
+  const me = Array.from({ length: N }, (_, j) => `<i class="${j < vid.tick ? 'p' : ''}${live && j === vid.tick ? ' now' : ''}">${ARW[tk.me[j]] || ''}</i>`).join('');
+  const box = $('#vTracks');
+  box.style.setProperty('--n', N);
+  box.innerHTML = rows + `<div class="trk me"><span class="th">${t('trkYou')}</span><div class="cells">${me}</div></div>`;
+}
 
 let page = 0;
 function renderPage() {
-  const p = PAGES[page], locked = p.lock && !api.levelOpen(p.lock);
+  const p = PAGES[page], locked = p.lock && !api.levelOpen(p.lock), takes = DEMOS[p.k];
+  stopVid();
   $('#manPage').innerHTML = `<div class="pg-num">P.${String(page + 1).padStart(2, '0')}</div>
     <h2 id="manT">${t('m.' + p.k + '.t')}</h2>
     ${locked ? `<div class="pg-lock"><span>🔒</span><p>${t('m.lock', { n: p.lock })}</p></div>`
-      : `<figure class="pg-fig">${p.fig()}</figure><ul class="pg-txt">${t('m.' + p.k + '.b').split('|').map(s => `<li>${s}</li>`).join('')}</ul>`}`;
+      : `<figure class="pg-fig vcr">
+          <div class="vtv" id="vTv">
+            <div class="vosd"><span id="vMode">▶ PLAY</span><span id="vTc">SP 0:00:00</span></div>
+            <span class="vtake" id="vTake"></span><div class="vend" id="vEnd"></div>
+            ${takes[0].stars ? '<div class="vstars" id="vStars"></div>' : ''}
+          </div>
+          <div class="vctl">
+            <button type="button" id="vPlay" class="vbtn"></button>
+            <button type="button" id="vRe" class="vbtn" aria-label="${t('v.replay')}" title="${t('v.replay')}">⟲</button>
+            <div class="vprog"><i id="vBar"></i></div>
+          </div>
+          ${takes.some(x => x.strip) ? '<div class="vtracks" id="vTracks"></div>' : ''}
+        </figure><ul class="pg-txt">${t('m.' + p.k + '.b').split('|').map(s => `<li>${s}</li>`).join('')}</ul>`}`;
   $('#manDots').innerHTML = PAGES.map((q, i) => `<button type="button" class="dot${i === page ? ' on' : ''}" data-p="${i}" aria-label="P.${i + 1}">${i + 1}</button>`).join('');
   $('#manPrev').disabled = page === 0; $('#manNext').disabled = page === PAGES.length - 1;
+  if (locked || $('#manual').hidden) return;
+  const r = tv(); r.attach($('#vTv')); r.paused = false;
+  vid = { takes, ti: 0, mapKey: null };
+  loadTake(0); play(true);
+  $('#vPlay').addEventListener('click', () => play(!vid.playing));
+  $('#vRe').addEventListener('click', () => { loadTake(0); play(true); });
 }
 
 export const Manual = {
   open(p = page) { page = p; $('#manual').hidden = false; renderPage(); api.sfx('ui'); $('#manX').focus({ preventScroll: true }); },
-  close() { $('#manual').hidden = true; },
+  close() { $('#manual').hidden = true; stopVid(); },
   isOpen: () => !$('#manual').hidden,
   wire() {
     $('#manX').addEventListener('click', () => Manual.close());
@@ -187,6 +230,7 @@ export const Manual = {
       if (e.key === 'Escape') Manual.close();
       if (e.key === 'ArrowLeft') $('#manPrev').click();
       if (e.key === 'ArrowRight') $('#manNext').click();
+      if (e.key === ' ' && vid && e.target.tagName !== 'BUTTON') { e.preventDefault(); play(!vid.playing); }
       e.stopPropagation();
     });
   },
