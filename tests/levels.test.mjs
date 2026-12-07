@@ -11,11 +11,13 @@ function check(id, lv) {
     if (end.dead) errs.push(`round ${r + 1}: actor ${end.dead.who} died (${end.dead.why}) at tick ${end.tick}`);
     if (last && !end.win) errs.push(`final round does not reach the exit (ends at ${end.actors.at(-1).x},${end.actors.at(-1).y})`);
     if (last && !end.gem) errs.push('final round misses the gem');
+    if (last && round.length > lv.goal) errs.push(`final round takes ${round.length} steps, goal is ${lv.goal}`);
     if (!last && end.win) errs.push(`round ${r + 1} already wins`);
     echoes.push(round);
   });
   if (lv.sol.length - 1 !== lv.par) errs.push(`solution uses ${lv.sol.length - 1} echoes but par is ${lv.par}`);
   if (lv.par > MAX_ECHOES) errs.push('par above echo limit');
+  if (!(lv.goal > 0 && lv.goal <= lv.steps)) errs.push(`goal ${lv.goal} must be between 1 and the step limit ${lv.steps}`);
   console.log((errs.length ? 'FAIL ' : 'ok   ') + id + (errs.length ? '\n     ' + errs.join('\n     ') : ''));
   bad += errs.length ? 1 : 0;
 }

@@ -3,7 +3,7 @@
 A time-loop co-op puzzle game that runs in the browser. Every round is recorded, and next round your past self (an "echo") replays exactly what you did. To clear a room, you need to work alongside up to 4 of your past selves. Get the timing wrong and an echo walks into a laser: that's a paradox, and the round resets.
 
 - 3D rooms with a fixed camera, controlled with up/down/left/right moves
-- 12 rooms over 4 chapters, each worth 3 stars: clear the room, stay within the echo par, and collect the gem
+- 12 rooms over 4 chapters, each worth 3 stars: clear the room, finish the winning round within the room's step goal, and collect the gem
 - A daily challenge with a modifier and a daily leaderboard, plus 3 daily tasks with a reward chest and a 7-day check-in
 - 3 selectable art styles. **Toy** is open from the start. **Paper** unlocks when you clear chapter 1, and **Neon** unlocks with a 7-day check-in streak
 - 6 languages: 简体中文, 繁體中文, English, 日本語, 한국어, Bahasa Melayu

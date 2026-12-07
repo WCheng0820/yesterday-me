@@ -162,7 +162,7 @@ function act(a) {
   }
   if (next.win) {
     if (P.mod === 'gemrun' && !next.gem) toast(t('needGem'));
-    else { win(next); return; }
+    else { hud(); win(next); return; }
   }
   if (P.mine.length >= P.def.steps) record(true);
   hud();
@@ -200,7 +200,8 @@ function hint() {
 
 function win(st) {
   P.busy = true; sfx('win'); renderer.burst('win');
-  const ech = P.echoes.length, steps = P.mine.length, stars = 1 + (ech <= P.def.par ? 1 : 0) + (st.gem ? 1 : 0);
+  // stars: 1 for clearing, +1 if the winning round took no more than the step goal, +1 for the gem
+  const ech = P.echoes.length, steps = P.mine.length, fast = steps <= P.def.goal, stars = 1 + (fast ? 1 : 0) + (st.gem ? 1 : 0);
   let gain = 0, rank = '';
   if (P.daily) {
     const score = ech * 100 + steps, d = S.daily;
@@ -212,7 +213,7 @@ function win(st) {
     const old = S.stars[P.id] || 0;
     if (stars > old) { gain = (stars - old) * 10; S.stars[P.id] = stars; }
     S.stats.clears++; bump('clear'); bump('stars', stars);
-    if (ech === P.def.par) bump('par');
+    if (fast) bump('par');
   }
   S.sand += gain;
   checkUnlocks(); mark();
@@ -221,7 +222,7 @@ function win(st) {
   const m = $('#modal');
   m.innerHTML = `<div class="card"><h2>${t(P.daily ? 'dailyClear' : 'clear')}</h2>
     <div class="stars">${[1, 2, 3].map(i => star(i <= stars)).join('')}</div>
-    <ul class="res"><li>${t('echoUsed', { n: ech, m: P.def.par })}</li><li>${t(st.gem ? 'gemGot' : 'gemMiss')}</li>
+    <ul class="res">${P.daily ? `<li>${t('echoUsed', { n: ech, m: P.def.par })}</li>` : `<li>${t(fast ? 'stepOk' : 'stepMiss', { n: steps, m: P.def.goal })}</li>`}<li>${t(st.gem ? 'gemGot' : 'gemMiss')}</li>
     ${gain ? `<li class="gain">${t('sandN', { n: '+' + gain })}</li>` : ''}${rank ? `<li>${rank}</li>` : ''}</ul>
     <div class="row">${P.daily ? '' : nextId ? `<button class="pri" data-m="next">${t('next')}</button>` : `<p>${t('allDone')}</p>`}
     <button data-m="retry">${t('retry')}</button><button data-m="${P.daily ? 'today' : 'levels'}">${t(P.daily ? 'tab.today' : 'toLevels')}</button></div></div>`;
@@ -244,7 +245,7 @@ function hud() {
   const ch = chapterOf(P.id), N = P.def.steps, k = P.mine.length, n = P.echoes.length;
   $('#lvName').textContent = P.daily ? t('dailyT') : P.id + ' · ' + t(ch.key);
   const seg = (l, v) => `<span><small>${esc(t(l))}</small><b>${v}</b></span>`;
-  $('#lcd').innerHTML = seg('lcdR', n + 1) + seg('lcdE', n + '/' + maxEchoes()) + seg('lcdP', P.def.par) + seg('lcdS', pad(k) + '/' + pad(N))
+  $('#lcd').innerHTML = seg('lcdR', n + 1) + seg('lcdE', n + '/' + maxEchoes()) + (P.daily ? '' : seg('lcdP', '≤' + pad(P.def.goal)).replace('<span>', k > P.def.goal ? '<span class="over">' : '<span>')) + seg('lcdS', pad(k) + '/' + pad(N))
     + `<span class="recdot${k ? ' on' : ''}">REC</span>`;
   // one row per tape: each cell is the key pressed on that tick; the column under the playhead is what happens next
   const cells = (str, who) => Array.from({ length: N }, (_, j) => {
