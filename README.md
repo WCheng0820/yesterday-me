@@ -14,6 +14,7 @@ A time-loop co-op puzzle game that runs in the browser. Every round is recorded,
 - A step-by-step tutorial on rooms 1-1, 1-2, 5-1, 6-1, 8-1 and 9-1 that highlights the button to press next. You can skip it, and replay it from the rear-panel settings.
 - A VCR owner's manual (book button). Each page plays a short demo room in live 3D, in the current art style, with VCR-style playback controls. Pages for splicing and watched echoes unlock when you reach those chapters.
 - A daily challenge with a modifier and a daily leaderboard, plus 3 daily tasks with a reward chest and a 7-day check-in
+- Background music synthesised live (no audio files). Every echo in the room adds a layer (bass, drums, arpeggio, counter-melody), so your past selves play along. Undo winds the tape back, a paradox jams it, and an echo on a rewind tile plays its layer backwards. Each art style has its own instruments, and music has its own switch and volume in the rear-panel settings.
 - 3 selectable art styles. **Toy** is open from the start. **Paper** unlocks when you clear chapter 1, and **Neon** unlocks with a 7-day check-in streak
 - 6 languages: 简体中文, 繁體中文, English, 日本語, 한국어, Bahasa Melayu
 - Optional sign-in with Google or a username, which turns on cloud saves and the leaderboard
@@ -65,6 +66,7 @@ js/render.js          Three.js room renderer
 js/themes.js          toy / paper / neon art styles
 js/game.js            rounds, echoes, stars, daily systems, UI
 js/guide.js           tutorial coach and owner's manual
+js/music.js           synthesised background music
 js/demos.js           scripted demo rooms the manual plays back
 js/i18n.js            translations
 js/main.js            boot, saves, Firebase

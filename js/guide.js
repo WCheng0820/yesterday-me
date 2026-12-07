@@ -230,8 +230,8 @@ function renderPage() {
 }
 
 export const Manual = {
-  open(p = page) { page = p; $('#manual').hidden = false; renderPage(); api.sfx('ui'); $('#manX').focus({ preventScroll: true }); },
-  close() { $('#manual').hidden = true; stopVid(); },
+  open(p = page) { page = p; $('#manual').hidden = false; api.duck?.(true); renderPage(); api.sfx('ui'); $('#manX').focus({ preventScroll: true }); },
+  close() { $('#manual').hidden = true; stopVid(); api.duck?.(false); },
   isOpen: () => !$('#manual').hidden,
   wire() {
     $('#manX').addEventListener('click', () => Manual.close());

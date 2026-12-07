@@ -240,6 +240,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .manbtn{width:40px;min-height:40px;padding:0;display:grid;place-items:center;margin-left:4px;border-radius:8px;box-shadow:none}
 .manbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 .row.left{justify-content:flex-start}
+.row.mus{align-items:center;flex-wrap:nowrap}
+.vol{flex:1;min-width:0;accent-color:var(--acc);height:32px}
+.vol:disabled{opacity:.4}
 
 /* ---------- coach (first-time guidance) ---------- */
 .coach{position:fixed;inset:0;z-index:25;pointer-events:none}

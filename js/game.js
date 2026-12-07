@@ -5,6 +5,7 @@ import { LEVELS, CHAPTERS, ORDER, chapterOf } from './levels.js';
 import { THEMES, THEME_ORDER, UNLOCK } from './themes.js';
 import { Renderer } from './render.js';
 import { Guide, Manual } from './guide.js';
+import { Music, audioCtx } from './music.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +20,7 @@ const QR = [15, 25, 40];
 const MODS = ['none', 'tight', 'gemrun'];
 
 const fresh = () => ({ stars: {}, sand: 30, theme: 'toy', themes: { toy: 1 }, login: { last: '', streak: 0, claimed: '' }, maxStreak: 0,
-  daily: null, stats: { clears: 0, paradox: 0, pushes: 0, echoes: 0 }, sound: true, seen: Date.now(), last: '1-1', tut: {} });
+  daily: null, stats: { clears: 0, paradox: 0, pushes: 0, echoes: 0 }, sound: true, music: true, musicVol: 0.6, seen: Date.now(), last: '1-1', tut: {} });
 let S = fresh();
 let changed = () => {}, dailyCb = null;
 const mark = () => { changed(); badges(); };
@@ -29,7 +30,8 @@ let ac = null;
 function sfx(kind) {
   if (!S.sound) return;
   try {
-    ac ||= new (window.AudioContext || window.webkitAudioContext)();
+    ac ||= audioCtx(); // shared with the music
+    if (ac.state !== 'running') ac.resume();
     const notes = { step: [520, 0.05], wait: [300, 0.05], bump: [160, 0.08], push: [220, 0.09], door: [660, 0.12], record: [880, 0.18],
       paradox: [140, 0.5], death: [110, 0.4], win: [988, 0.35], ui: [740, 0.04] }[kind];
     if (!notes) return;
@@ -71,7 +73,7 @@ function applyTheme(k) {
   const th = THEMES[k], root = document.documentElement;
   for (const v in th.css) root.style.setProperty(v, th.css[v]);
   root.dataset.look = k;
-  renderer.setTheme(th);
+  renderer.setTheme(th); Music.theme(k);
   if (P) { renderer.setActors(P.echoes.length + 1); renderer.setState(last(), true); paths(); }
 }
 
@@ -120,6 +122,7 @@ function startLevel(id, daily) {
     edits: [], cut: false, tool: 'x' };
   P.locked = P.echoes.length;
   if (!daily) S.last = id;
+  Music.mode('level');
   renderer.load(P.L);
   closeSheet(); $('#modal').hidden = true; hideBanner();
   resetRound();
@@ -135,6 +138,7 @@ function modText() {
 function resetRound() {
   P.mine = '';
   P.states = [init(P.L, P.echoes.length + 1)];
+  Music.echoes(P.echoes.length); Music.rewinding([]);
   renderer.setActors(P.echoes.length + 1);
   renderer.setState(last(), true);
   paths(); hud();
@@ -156,13 +160,15 @@ function act(a) {
   const next = advance(P.L, prev, P.echoes, a);
   P.states.push(next); P.mine += a;
   renderer.setState(next);
+  Music.rewinding(next.rev);
+  if (next.rev.some((r, i) => r && !prev.rev[i])) Music.fx('rw');
   const me = next.actors[next.actors.length - 1];
   const doorMoved = Object.keys(next.open).some(k => next.open[k] !== prev.open[k]);
   sfx(next.pushes > prev.pushes ? 'push' : doorMoved ? 'door' : a === 'W' ? 'wait' : me.blocked ? 'bump' : 'step');
   if (next.pushes > prev.pushes) { S.stats.pushes += next.pushes - prev.pushes; bump('push', next.pushes - prev.pushes); }
   $('#tip').hidden = true;
   if (next.dead) {
-    P.busy = true;
+    P.busy = true; Music.fx('stop');
     const echo = next.dead.who < P.echoes.length, why = next.dead.why;
     if (echo) { S.stats.paradox++; bump('paradox'); renderer.burst('paradox'); sfx('paradox'); banner(t('paradox'), t(why === 'pit' ? 'paradoxPit' : why === 'seen' ? 'paradoxSeen' : 'paradoxLaser')); }
     else { renderer.burst('death'); sfx('death'); banner(t('youDied'), t(why === 'pit' ? 'diedPit' : 'diedLaser')); }
@@ -185,6 +191,7 @@ function undo() {
   if (!P || P.busy || !P.mine.length) return;
   P.mine = P.mine.slice(0, -1); P.states.pop();
   renderer.setActors(P.echoes.length + 1); renderer.setState(last(), true); sfx('ui'); hud();
+  Music.rewinding(last().rev); Music.fx('rewind');
 }
 function record(auto) {
   if (!P || P.busy) return;
@@ -245,7 +252,7 @@ function hint() {
 }
 
 function win(st) {
-  P.busy = true; sfx('win'); renderer.burst('win');
+  P.busy = true; sfx('win'); renderer.burst('win'); Music.fx('win');
   Guide.emit('win');
   // stars: 1 for clearing, +1 if the winning round took no more than the step goal, +1 for the gem
   const ech = P.echoes.length - P.locked, steps = P.mine.length, fast = steps <= P.def.goal, stars = 1 + (fast ? 1 : 0) + (st.gem ? 1 : 0);
@@ -343,12 +350,12 @@ function showTip(s) { const el = $('#tip'); el.textContent = s || ''; el.hidden 
 let sheet = '';
 function openSheet(k) {
   sheet = k === 'settings' ? 'back' : 'front';
-  $('#shelf').hidden = false; renderSheet(); sfx('ui');
+  $('#shelf').hidden = false; renderSheet(); sfx('ui'); Music.mode('menu');
   $('#shelfX').focus({ preventScroll: true });
   if (k === 'today') $('#todayShelf')?.scrollIntoView({ block: 'start' });
   else if (sheet === 'front') $('#front .tape.cur')?.scrollIntoView({ block: 'center' });
 }
-function closeSheet() { sheet = ''; $('#shelf').hidden = true; }
+function closeSheet() { sheet = ''; $('#shelf').hidden = true; Music.mode('level'); }
 function renderSheet() {
   if (!sheet) return;
   const back = sheet === 'back';
@@ -412,6 +419,8 @@ function settingsRender() {
       <i class="swatch"></i><b>${t('th.' + k)}</b><small>${open ? t(S.theme === k ? 'thUsing' : 'thUse') : lock}</small></button>`;
   }).join('');
   $('#soundBtn').setAttribute('aria-checked', S.sound ? 'true' : 'false');
+  $('#musicBtn').setAttribute('aria-checked', S.music ? 'true' : 'false');
+  $('#musicVol').value = Math.round(S.musicVol * 100); $('#musicVol').disabled = !S.music;
 }
 
 $('#front').addEventListener('click', e => {
@@ -436,6 +445,11 @@ $('#themes').addEventListener('click', e => {
 });
 $('#langSel').addEventListener('change', e => setLang(e.target.value));
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; sfx('ui'); mark(); settingsRender(); });
+$('#musicBtn').addEventListener('click', () => { S.music = !S.music; Music.set(S.music, S.musicVol); mark(); settingsRender(); });
+$('#musicVol').addEventListener('input', e => { S.musicVol = +e.target.value / 100; Music.set(S.music, S.musicVol); });
+$('#musicVol').addEventListener('change', () => mark());
+// browsers only start audio after the player does something
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => Music.unlock(), true);
 $('#shelfX').addEventListener('click', () => { closeSheet(); sfx('ui'); });
 $('#bFlip').addEventListener('click', () => { sheet = sheet === 'back' ? 'front' : 'back'; sfx('ui'); renderSheet(); });
 for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => openSheet(b.dataset.open));
@@ -466,7 +480,7 @@ window.addEventListener('keydown', e => {
   if (KEYS[e.key]) { e.preventDefault(); press(KEYS[e.key]); }
   else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undo(); }
   else if (e.key === 'Enter' && $('#modal').hidden) { e.preventDefault(); record(false); }
-  else if (e.key === 'r' || e.key === 'R') resetRound();
+  else if ((e.key === 'r' || e.key === 'R') && P && !P.busy) { resetRound(); Music.fx('rewind'); }
 });
 window.addEventListener('keyup', e => { if (KEYS[e.key]) release(); });
 window.addEventListener('blur', release);
@@ -487,8 +501,8 @@ for (const b of document.querySelectorAll('[data-dir]')) {
 }
 $('#bUndo').addEventListener('click', undo);
 $('#bRecord').addEventListener('click', () => record(false));
-$('#bRound').addEventListener('click', () => { if (P && !P.busy) { resetRound(); sfx('ui'); } });
-$('#bRestart').addEventListener('click', () => { restartLevel(); sfx('ui'); });
+$('#bRound').addEventListener('click', () => { if (P && !P.busy) { resetRound(); sfx('ui'); Music.fx('rewind'); } });
+$('#bRestart').addEventListener('click', () => { restartLevel(); sfx('ui'); Music.fx('rewind'); });
 $('#bHint').addEventListener('click', hint);
 $('#tracks').addEventListener('click', e => {
   if (e.target.closest('#bDrop')) { dropEcho(); return; }
@@ -524,7 +538,8 @@ function normalise(d) {
 export const Game = {
   start(saved) {
     S = normalise(saved);
-    Guide.init({ state: () => S, save: mark, levelOpen, sfx, theme: () => THEMES[S.theme] });
+    Guide.init({ state: () => S, save: mark, levelOpen, sfx, theme: () => THEMES[S.theme], duck: d => Music.duck(d) });
+    Music.set(S.music, S.musicVol);
     rollDay();
     applyTheme(S.theme);
     startLevel(ORDER.find(id => !S.stars[id]) || S.last || '1-1'); // pick up at the first room not yet beaten
