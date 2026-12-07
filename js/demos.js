@@ -2,7 +2,7 @@
 // Pure data + the real simulation (no DOM), so tests can check every take ends the way the page says.
 //
 // A page has one or more takes, played in a loop. A take is a room plus the tapes in it:
-//   map, observe   as in levels.js
+//   map, observe, wary   as in levels.js
 //   echoes         tapes of the echoes (oldest first), me   your own key presses this round
 //   label          i18n key for the caption in the corner (e.g. "round 1")
 //   cut            [echo, cell]: draw this take's echo tape as spliced at that cell (page 8)
@@ -35,12 +35,17 @@ export const DEMOS = {
     { map: SPL, echoes: ['RRRRWW'], me: 'DDRRRR', label: 'v.after', cut: [0, 3], strip: true, expect: 'win' },
   ],
   9: [{ map: ['#########', '#@.....a#', '#.#######', '#.....A%#', '#########'], observe: true, echoes: ['RRRRRR'], me: 'WWWDDRRRRRR', strip: true, expect: 'win' }],
+  11: [
+    { map: ['#########', '#@......%#', '#########'], wary: true, echoes: ['RRR'], me: 'RRRRRRR', label: 'v.seen1', expect: 'paradox' },
+    { map: ['#########', '#@......%#', '#########'], wary: true, echoes: ['RRRU'], me: 'RRRRRRR', label: 'v.seen2', expect: 'win' },
+  ],
+  12: [{ map: ['#########', '#@...~.%#', '#########'], echoes: ['RRRRRRR'], me: 'WWWWWWWWWW', label: 'v.rw', strip: true, expect: 'end' }],
   10: [{ map: ['#######', '#a.@.a#', '###.###', '###A###', '###%###', '#######'], echoes: ['LL', 'RR'], me: 'WWDDD', label: 'v.daily', expect: 'win' }],
 };
 
 // play a take through the simulation: every state, plus how it ended
 export function playTake(tk) {
-  const L = parse({ map: tk.map, steps: tk.me.length, observe: tk.observe });
+  const L = parse({ map: tk.map, steps: tk.me.length, observe: tk.observe, wary: tk.wary });
   const echoes = (tk.echoes || []).map(s => s.padEnd(tk.me.length, 'W'));
   const states = runRound(L, echoes, tk.me);
   const end = states[states.length - 1];

@@ -104,6 +104,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 /* yesterday's locked tapes and tapes you are looking at */
 .trk.lk .th{background:repeating-linear-gradient(135deg,var(--c) 0 6px,color-mix(in srgb,var(--c) 70%,#fff) 6px 9px)}
 .trk.eye .th{background:#2f7de1;color:#fff}
+.trk.rw .th{background:#9b6dff;color:#fff}
 .trk.eye .cells i.now{box-shadow:0 0 0 2px #2f7de1}
 .key{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:4px 2px;border-radius:10px;
   font-size:12px;font-weight:700;line-height:1.15;text-align:center;

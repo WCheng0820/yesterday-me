@@ -10,6 +10,9 @@ export const CHAPTERS = [
   { id: 5, key: 'ch5', levels: ['5-1', '5-2', '5-3'] },
   { id: 6, key: 'ch6', levels: ['6-1', '6-2', '6-3'] },
   { id: 7, key: 'ch7', levels: ['7-1'] },
+  { id: 8, key: 'ch8', levels: ['8-1', '8-2', '8-3'] },
+  { id: 9, key: 'ch9', levels: ['9-1', '9-2', '9-3'] },
+  { id: 10, key: 'ch10', levels: ['10-1'] },
 ];
 // Chapter 5+ fields
 //   tapes: locked echo tapes the room starts with ("yesterday's tapes"); they can't be dropped or re-recorded
@@ -182,6 +185,68 @@ export const LEVELS = {
     '#.#########',
     '#.*c..C..A%',
     '###########'], tapes: ['DDRRRWWD', 'DDLLLLDDDRRR'], edits: [[0, 'x', 7], [1, 'x', 11]], sol: ['DDLLLLDDDRRRRRRRRR'] },
+
+  // ---- chapter 8: don't let yesterday see you (wary) ----
+  // the echo reaches the plate facing down the door column; record it bumping sideways so it looks away
+  '8-1': { steps: 18, par: 1, goal: 16, max: 1, wary: true, map: [
+    '#########',
+    '#@.....*#',
+    '####a####',
+    '####.####',
+    '####A####',
+    '#%......#',
+    '#########'], sol: ['RRRDL', 'RRRRRRLLLDDDDLLL'] },
+
+  // pits on both sides of the plate, so the echo can't turn: push the box into its line of sight
+  '8-2': { steps: 16, par: 1, goal: 13, max: 1, wary: true, map: [
+    '##########',
+    '##*_######',
+    '#@.a_..A%#',
+    '#.._#o.###',
+    '#.....####',
+    '##########'], sol: ['RR', 'RUDDDRRRURURR'] },
+
+  // yesterday patrols the corridor; walk in step with it (same cell = unseen) and get ahead when it turns
+  '8-3': { steps: 20, par: 1, goal: 13, max: 2, wary: true, map: [
+    '###########',
+    '#@.......A%',
+    '###.###.###',
+    '###a###*###',
+    '###########'], tapes: ['RRRRRRRLLLLLLLRRRRRR'], sol: ['RRDD', 'RRRRRRDDUURRR'] },
+
+  // ---- chapter 9: rewind tiles ----
+  // an echo that steps on the rewind tile walks back the way it came: send it round the long way
+  '9-1': { steps: 16, par: 1, goal: 11, max: 1, map: [
+    '########',
+    '#@.~*.a#',
+    '#.####.#',
+    '#......#',
+    '####A###',
+    '####%###'], sol: ['DDRRRRRUU', 'RRRRRDDLLDD'] },
+
+  // in the recording you can only reach two cells; bumps on the way out become real steps on the way back
+  '9-2': { steps: 14, par: 1, goal: 10, max: 1, map: [
+    '##########',
+    '###*~.bC%#',
+    '#cB.@#####',
+    '##########'], sol: ['RRRU', 'UULRRRUURR'] },
+
+  // the echo first holds the plate that lets you out, then rewinds through your door to the far plate
+  '9-3': { steps: 16, par: 1, goal: 12, max: 1, map: [
+    '#########',
+    '#####~###',
+    '#c.B@d###',
+    '####D####',
+    '#%C...b*#',
+    '#########'], sol: ['RRRRU', 'UDDRRRLLLLLL'] },
+
+  // ---- chapter 10: finale ----
+  // yesterday walks to the rewind tile and back onto the plate; stay out of its sight both ways
+  '10-1': { steps: 22, par: 0, goal: 18, max: 1, wary: true, map: [
+    '###########',
+    '#@......~A%',
+    '#a##*######',
+    '###########'], tapes: ['URRRRRRR'], sol: ['UUUUURRRDDDURRRRRR'] },
 };
 
 export const ORDER = CHAPTERS.flatMap(c => c.levels);

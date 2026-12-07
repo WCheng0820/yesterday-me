@@ -5,6 +5,8 @@
 //   #  wall            .  floor          @  start (every version of you starts here)
 //   %  exit            *  gem            o  box (push it; it holds plates and blocks lasers)
 //   _  pit (you fall in; a box pushed in fills it)
+//   ~  rewind tile: an echo that steps onto it starts playing its tape backwards (each key reversed),
+//      walking its moves back; stepping onto another one flips it forward again. Only echoes are affected.
 //   a-d  plate         A-D  door, open while every plate of its letter is held (by anyone or a box)
 //   > < ^ v  laser emitter, firing in that direction; it kills whoever it hits and stops at walls,
 //            closed doors and boxes
@@ -13,6 +15,9 @@
 //   observe: true  an echo you can see (same row or column, nothing solid or boxed in between, not on your
 //                  own cell) is paused for that tick: its tape doesn't advance, so everything after it runs a
 //                  tick later. Only the live you looks; echoes don't watch each other.
+//   wary: true     the reverse: each echo looks straight ahead (the way it last tried to move) until a wall,
+//                  closed door or box. If the live you is in that line at the end of a tick, yesterday's you has
+//                  seen today's you: a paradox. Bumping into a wall is how an echo turns without moving.
 
 export const DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
 const EMIT = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], v: [0, 1] };
@@ -20,7 +25,7 @@ export const MAX_ECHOES = 4;
 
 export function parse(level) {
   const rows = level.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
-  const L = { w, h, tile: [], start: null, exit: null, boxes: [], plates: {}, doors: {}, lasers: [], pits: [], gem: null, steps: level.steps, observe: !!level.observe };
+  const L = { w, h, tile: [], start: null, exit: null, boxes: [], plates: {}, doors: {}, lasers: [], pits: [], gem: null, steps: level.steps, observe: !!level.observe, wary: !!level.wary };
   for (let y = 0; y < h; y++) {
     L.tile.push([]);
     for (let x = 0; x < w; x++) {
@@ -32,6 +37,7 @@ export function parse(level) {
       else if (ch === '*') L.gem = [x, y];
       else if (ch === 'o') L.boxes.push([x, y]);
       else if (ch === '_') { L.pits.push([x, y]); t = '_'; }
+      else if (ch === '~') t = '~';
       else if (ch >= 'a' && ch <= 'd') { (L.plates[ch] ||= []).push([x, y]); t = ch; }
       else if (ch >= 'A' && ch <= 'D') { (L.doors[ch.toLowerCase()] ||= []).push([x, y]); t = ch; }
       else if (EMIT[ch]) { L.lasers.push({ x, y, d: EMIT[ch], ch }); t = 'L'; }
@@ -48,11 +54,13 @@ const tileAt = (L, x, y) => (x < 0 || y < 0 || x >= L.w || y >= L.h ? '#' : L.ti
 export function init(L, nActors) {
   const st = {
     tick: 0,
-    actors: Array.from({ length: nActors }, () => ({ x: L.start[0], y: L.start[1], alive: true, blocked: false, fell: false })),
+    actors: Array.from({ length: nActors }, () => ({ x: L.start[0], y: L.start[1], alive: true, blocked: false, fell: false, face: null })),
     boxes: L.boxes.map(([x, y]) => ({ x, y, gone: false })),
     filled: [], open: {}, gem: false, beams: [], dead: null, win: false, pushes: 0,
     // per echo: next tape cell to play, whether it was paused this tick, and which cell it just played (-1 = none)
     ptr: Array(nActors - 1).fill(0), frozen: Array(nActors - 1).fill(false), played: Array(nActors - 1).fill(-1),
+    rev: Array(nActors - 1).fill(false), // playing backwards since a rewind tile
+    sight: [], // wary rooms: the cells each echo is looking at
   };
   st.open = doorsOpen(L, st, {});
   st.beams = beams(L, st);
@@ -67,6 +75,7 @@ function clone(st) {
     boxes: st.boxes.map(b => ({ ...b })),
     filled: st.filled.slice(), open: { ...st.open },
     ptr: st.ptr.slice(), frozen: st.frozen.map(() => false), played: st.played.map(() => -1),
+    rev: st.rev.slice(), sight: [],
   };
 }
 
@@ -116,6 +125,7 @@ export function step(L, prev, actions) {
   st.actors.forEach((a, i) => {
     const act = actions[i] || 'W';
     if (!a.alive || act === 'W' || !DIRS[act]) return;
+    a.face = act; // you look where you try to go, even into a wall
     const [dx, dy] = DIRS[act], tx = a.x + dx, ty = a.y + dy;
     if (solid(L, st, tx, ty)) { a.blocked = true; return; }
     const b = boxAt(st, tx, ty);
@@ -132,6 +142,13 @@ export function step(L, prev, actions) {
   st.open = doorsOpen(L, st, prev.open);
   st.beams = beams(L, st);
   kill(L, st);
+  if (L.wary) {
+    const me = st.actors[st.actors.length - 1];
+    for (let i = 0; i < st.actors.length - 1; i++) {
+      const cells = sight(L, st, i); st.sight.push(cells);
+      if (me.alive && cells.some(([x, y]) => x === me.x && y === me.y)) st.dead ||= { who: i, why: 'seen' };
+    }
+  }
   if (L.gem && st.actors.some(a => a.alive && a.x === L.gem[0] && a.y === L.gem[1])) st.gem = true;
   const me = st.actors[st.actors.length - 1];
   st.win = !st.dead && me.alive && me.x === L.exit[0] && me.y === L.exit[1];
@@ -148,18 +165,39 @@ export function sees(L, st, a) {
   return true;
 }
 
+// What echo i is looking at: the cells straight ahead of it, up to a wall, closed door or box.
+export function sight(L, st, i) {
+  const a = st.actors[i], cells = [];
+  if (!a.alive || !a.face) return cells;
+  const [dx, dy] = DIRS[a.face];
+  for (let x = a.x + dx, y = a.y + dy; !solid(L, st, x, y) && !boxAt(st, x, y); x += dx, y += dy) cells.push([x, y]);
+  return cells;
+}
+
+const INV = { U: 'D', D: 'U', L: 'R', R: 'L', W: 'W' };
+
 // One tick with echoes reading their tapes. Each echo plays the cell under its own tape pointer;
 // in observe rooms an echo you can see at the start of the tick is paused instead.
 export function advance(L, prev, echoes, mine) {
-  const acts = [], ptr = prev.ptr.slice(), frozen = [], played = [];
+  const acts = [], ptr = prev.ptr.slice(), rev = prev.rev.slice(), frozen = [], played = [];
   echoes.forEach((tape, i) => {
     const hold = L.observe && sees(L, prev, prev.actors[i]);
     frozen.push(hold);
     if (hold) { acts.push('W'); played.push(-1); return; }
+    if (rev[i]) { // rewinding: undo the previous cell
+      if (ptr[i] > 0) { ptr[i]--; acts.push(INV[tape[ptr[i]]] || 'W'); played.push(ptr[i] < tape.length ? ptr[i] : -1); }
+      else { acts.push('W'); played.push(-1); }
+      return;
+    }
     acts.push(tape[ptr[i]] || 'W'); played.push(ptr[i] < tape.length ? ptr[i] : -1); ptr[i]++;
   });
   const st = step(L, prev, [...acts, mine]);
-  st.ptr = ptr; st.frozen = frozen; st.played = played;
+  // an echo that just stepped onto a rewind tile turns its tape around
+  echoes.forEach((_, i) => {
+    const a = st.actors[i], b = prev.actors[i];
+    if (a.alive && (a.x !== b.x || a.y !== b.y) && tileAt(L, a.x, a.y) === '~') rev[i] = !rev[i];
+  });
+  st.ptr = ptr; st.rev = rev; st.frozen = frozen; st.played = played;
   return st;
 }
 

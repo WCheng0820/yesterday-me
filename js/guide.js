@@ -10,7 +10,7 @@ let api = null; // { state, save, levelOpen, sfx, theme } from game.js
 
 /* ---------- coach ---------- */
 // Each script runs the first time its room starts. A step either waits for "next" or for a game event:
-// move, plate (you stepped on a plate), record, cutOn, splice, cutOff, freeze, win.
+// move, plate (you stepped on a plate), record, cutOn, splice, cutOff, freeze, seen, rewind, win.
 // soft steps don't dim the screen, so the player can play while reading.
 const SCRIPTS = {
   '1-1': { key: 't1', steps: [
@@ -39,6 +39,17 @@ const SCRIPTS = {
     { text: 'g.6b', until: 'freeze', soft: true },
     { text: 'g.6c', target: '#tracks .trk.eye', next: true },
     { text: 'g.6d', until: 'win', soft: true },
+  ] },
+  '8-1': { key: 't8', steps: [
+    { text: 'g.8a', next: true },
+    { text: 'g.8b', until: 'record', soft: true },
+    { text: 'g.8c', until: 'win', soft: true },
+  ] },
+  '9-1': { key: 't9', steps: [
+    { text: 'g.9a', next: true },
+    { text: 'g.9b', until: 'rewind', soft: true },
+    { text: 'g.9c', target: '#tracks .trk.rw', next: true },
+    { text: 'g.9d', until: 'win', soft: true },
   ] },
 };
 
@@ -112,7 +123,8 @@ export const Guide = {
 
 /* ---------- manual ---------- */
 // Each page plays a little scripted room in real 3D, like a demo tape in the VCR (see demos.js).
-const PAGES = [{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 5 }, { k: 6 }, { k: 7 }, { k: 8, lock: '5-1' }, { k: 9, lock: '6-1' }, { k: 10 }];
+const PAGES = [{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 5 }, { k: 6 }, { k: 7 }, { k: 8, lock: '5-1' }, { k: 9, lock: '6-1' },
+  { k: 11, lock: '8-1' }, { k: 12, lock: '9-1' }, { k: 10 }];
 const ARW = { U: '↑', D: '↓', L: '←', R: '→', W: '·' };
 const TICK = 480, HOLD = 4; // ms per step; steps to hold the last frame before the next take
 const hex = n => '#' + n.toString(16).padStart(6, '0');
@@ -176,9 +188,10 @@ function strip(tk, c, st) {
   const rows = c.echoes.map((tape, i) => {
     const done = new Set(), bk = new Set();
     for (let s = 1; s <= vid.tick; s++) { const p = c.states[s].played[i]; if (p >= 0) { done.add(p); if (c.states[s].actors[i].blocked) bk.add(p); } }
-    const eye = c.L.observe && live && sees(c.L, st, st.actors[i]), lk = !!tk.cut;
-    const cells = Array.from({ length: N }, (_, j) => `<i class="${done.has(j) ? 'p' : ''}${live && j === st.ptr[i] ? ' now' : ''}${bk.has(j) ? ' bk' : ''}${lk && tk.cut[0] === i && tk.cut[1] === j ? ' cutat' : ''}">${ARW[tape[j]] || ''}</i>`).join('');
-    return `<div class="trk${lk ? ' lk' : ''}${eye ? ' eye' : ''}" style="--c:${hex(cols[i % 4])}"><span class="th">${eye ? '⏸' : lk ? t('trkY', { n: i + 1 }) : i + 1}</span><div class="cells">${cells}</div></div>`;
+    const eye = c.L.observe && live && sees(c.L, st, st.actors[i]), lk = !!tk.cut, rw = st.rev[i];
+    const now = rw ? st.ptr[i] - 1 : st.ptr[i];
+    const cells = Array.from({ length: N }, (_, j) => `<i class="${done.has(j) ? 'p' : ''}${live && j === now ? ' now' : ''}${bk.has(j) ? ' bk' : ''}${lk && tk.cut[0] === i && tk.cut[1] === j ? ' cutat' : ''}">${ARW[tape[j]] || ''}</i>`).join('');
+    return `<div class="trk${lk ? ' lk' : ''}${eye ? ' eye' : ''}${rw ? ' rw' : ''}" style="--c:${hex(cols[i % 4])}"><span class="th">${eye ? '⏸' : rw ? '⏪' : lk ? t('trkY', { n: i + 1 }) : i + 1}</span><div class="cells">${cells}</div></div>`;
   }).join('');
   const me = Array.from({ length: N }, (_, j) => `<i class="${j < vid.tick ? 'p' : ''}${live && j === vid.tick ? ' now' : ''}">${ARW[tk.me[j]] || ''}</i>`).join('');
   const box = $('#vTracks');

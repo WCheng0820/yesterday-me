@@ -3,12 +3,15 @@
 A time-loop co-op puzzle game that runs in the browser. Every round is recorded, and next round your past self (an "echo") replays exactly what you did. To clear a room, you need to work alongside up to 4 of your past selves. Get the timing wrong and an echo walks into a laser: that's a paradox, and the round resets.
 
 - 3D rooms with a fixed camera, controlled with up/down/left/right moves
-- 19 rooms over 7 chapters, each worth 3 stars: clear the room, finish the winning round within the room's step goal, and collect the gem
-- Two mechanics we haven't seen elsewhere:
+- 26 rooms over 10 chapters, each worth 3 stars: clear the room, finish the winning round within the room's step goal, and collect the gem
+- Mechanics built around meeting your past self:
   - **Tape splicing** (chapter 5): some rooms start with "yesterday's tape", a locked echo you can't erase. You can splice its track instead, cutting a cell or inserting a wait, with a limited number of splices.
   - **Watched echoes** (chapter 6): in some rooms an echo you can see (same row or column, nothing in between) pauses its tape for that step.
   - Chapter 7 combines both.
-- A step-by-step tutorial on rooms 1-1, 1-2, 5-1 and 6-1 that highlights the button to press next. You can skip it, and replay it from the rear-panel settings.
+  - **Don't let yesterday see you** (chapter 8): each echo looks straight ahead, the way it last tried to move. If today's you steps into that line it's a paradox. An echo that bumps into a wall turns without moving, a box blocks its view, and standing on its cell keeps you hidden.
+  - **Rewind tiles** (chapter 9): an echo that steps on ⏪ plays its tape backwards and walks back the way it came. A step that bumped a wall becomes a real step on the way back, so you can write a route in reverse.
+  - Chapter 10 combines both.
+- A step-by-step tutorial on rooms 1-1, 1-2, 5-1, 6-1, 8-1 and 9-1 that highlights the button to press next. You can skip it, and replay it from the rear-panel settings.
 - A VCR owner's manual (book button). Each page plays a short demo room in live 3D, in the current art style, with VCR-style playback controls. Pages for splicing and watched echoes unlock when you reach those chapters.
 - A daily challenge with a modifier and a daily leaderboard, plus 3 daily tasks with a reward chest and a 7-day check-in
 - 3 selectable art styles. **Toy** is open from the start. **Paper** unlocks when you clear chapter 1, and **Neon** unlocks with a 7-day check-in streak

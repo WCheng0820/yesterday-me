@@ -141,8 +141,9 @@ function resetRound() {
 }
 function paths() {
   const n = P.echoes.length;
-  // preview where each echo goes if you stay out of its sight (in observe rooms standing still would pause them)
-  const st = runRound({ ...P.L, observe: false }, P.echoes, 'W'.repeat(P.def.steps));
+  // preview where each echo goes if you stay out of its sight (in observe rooms standing still would pause them,
+  // in wary rooms it would see you and end the preview early)
+  const st = runRound({ ...P.L, observe: false, wary: false }, P.echoes, 'W'.repeat(P.def.steps));
   const ps = P.echoes.map((_, i) => st.map(s => [s.actors[i].x, s.actors[i].y]));
   renderer.setPaths(ps, P.hint && P.hint.i === n ? P.hint.pts : null);
 }
@@ -163,10 +164,10 @@ function act(a) {
   if (next.dead) {
     P.busy = true;
     const echo = next.dead.who < P.echoes.length, why = next.dead.why;
-    if (echo) { S.stats.paradox++; bump('paradox'); renderer.burst('paradox'); sfx('paradox'); banner(t('paradox'), t(why === 'pit' ? 'paradoxPit' : 'paradoxLaser')); }
+    if (echo) { S.stats.paradox++; bump('paradox'); renderer.burst('paradox'); sfx('paradox'); banner(t('paradox'), t(why === 'pit' ? 'paradoxPit' : why === 'seen' ? 'paradoxSeen' : 'paradoxLaser')); }
     else { renderer.burst('death'); sfx('death'); banner(t('youDied'), t(why === 'pit' ? 'diedPit' : 'diedLaser')); }
     setTimeout(() => { P.busy = false; hideBanner(); resetRound(); }, 1600);
-    hud(); return;
+    hud(); if (why === 'seen') Guide.emit('seen'); return;
   }
   if (next.win) {
     if (P.mod === 'gemrun' && !next.gem) toast(t('needGem'));
@@ -177,6 +178,7 @@ function act(a) {
   Guide.emit('move');
   if ('abcd'.includes(P.L.tile[me.y][me.x])) Guide.emit('plate');
   if (next.frozen.some(Boolean)) Guide.emit('freeze');
+  if (next.rev.some((r, i) => r !== prev.rev[i])) Guide.emit('rewind');
 }
 function undo() {
   if (P && P.cut) { undoCut(); return; }
@@ -298,14 +300,14 @@ function hud() {
   const echoCells = i => {
     const done = new Set(), bk = new Set();
     for (let s = 1; s < P.states.length; s++) { const c = P.states[s].played[i]; if (c >= 0) { done.add(c); if (P.states[s].actors[i].blocked) bk.add(c); } }
-    return Array.from({ length: N }, (_, j) => `<i data-c="${j}" class="${done.has(j) ? 'p' : ''}${j === cur.ptr[i] ? ' now' : ''}${bk.has(j) ? ' bk' : ''}">${ARW[P.echoes[i][j]] || ''}</i>`).join('');
+    return Array.from({ length: N }, (_, j) => `<i data-c="${j}" class="${done.has(j) ? 'p' : ''}${j === (cur.rev[i] ? cur.ptr[i] - 1 : cur.ptr[i]) ? ' now' : ''}${bk.has(j) ? ' bk' : ''}">${ARW[P.echoes[i][j]] || ''}</i>`).join('');
   };
   const myCells = Array.from({ length: N }, (_, j) => `<i class="${j < k ? 'p' : ''}${j === k ? ' now' : ''}">${ARW[P.mine[j]] || ''}</i>`).join('');
   $('#tracks').style.setProperty('--n', N);
   $('#tracks').innerHTML = P.echoes.map((r, i) => {
     const watched = P.L.observe && sees(P.L, cur, cur.actors[i]); // paused next tick
     const label = i < P.locked ? t('trkY', { n: i + 1 }) : i + 1;
-    return `<div class="trk${i < P.locked ? ' lk' : ''}${watched ? ' eye' : ''}" data-e="${i}" style="--c:${echoCol(i)}"><span class="th" title="${esc(i < P.locked ? t('lockedTape') : '')}">${watched ? '⏸' : esc(label)}</span><div class="cells">${echoCells(i)}</div>`
+    return `<div class="trk${i < P.locked ? ' lk' : ''}${watched ? ' eye' : ''}${cur.rev[i] ? ' rw' : ''}" data-e="${i}" style="--c:${echoCol(i)}"><span class="th" title="${esc(i < P.locked ? t('lockedTape') : '')}">${watched ? '⏸' : cur.rev[i] ? '⏪' : esc(label)}</span><div class="cells">${echoCells(i)}</div>`
       + (i === n - 1 && i >= P.locked ? `<button type="button" class="erase" id="bDrop" title="${esc(t('erase'))}" aria-label="${esc(t('erase'))}">✕</button>` : '<span class="erase-sp"></span>') + '</div>';
   }).join('')
     + `<div class="trk me"><span class="th">${esc(t('trkYou'))}</span><div class="cells">${myCells}</div><span class="erase-sp"></span></div>`;

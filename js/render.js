@@ -2,6 +2,19 @@
 import * as THREE from 'three';
 
 const lerp = (a, b, k) => a + (b - a) * k;
+const FACE = { D: 0, U: Math.PI, R: Math.PI / 2, L: -Math.PI / 2 };
+
+// floor marking for a rewind tile: two backward triangles in a ring
+let rwTex = null;
+function rewindTex() {
+  if (rwTex) return rwTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.strokeStyle = '#9b6dff'; x.lineWidth = 9; x.beginPath(); x.arc(64, 64, 52, 0, 7); x.stroke();
+  x.fillStyle = '#9b6dff';
+  for (const o of [0, 30]) { x.beginPath(); x.moveTo(62 - o + 18, 38); x.lineTo(62 - o - 12, 64); x.lineTo(62 - o + 18, 90); x.closePath(); x.fill(); }
+  return (rwTex = new THREE.CanvasTexture(c));
+}
 
 export class Renderer {
   constructor(host) {
@@ -79,6 +92,7 @@ export class Renderer {
         continue;
       }
       add(new THREE.BoxGeometry(0.98, 0.2, 0.98), th.mat((x + y) % 2 ? th.floorA : th.floorB), x, -0.1 + wob() * 0.3, y, !!glow);
+      if (t === '~') { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84), new THREE.MeshBasicMaterial({ map: rewindTex(), transparent: true, depthWrite: false })); d.rotation.x = -Math.PI / 2; d.position.set(x, 0.011, y); sc.add(d); }
       if (t >= 'a' && t <= 'd') this.plates.push({ k: t, m: add(new THREE.CylinderGeometry(0.36, 0.38, 0.08, 28), th.mat(th.plate, { glow: true, ei: 0.25 }), x, 0.04, y), x, y });
       if (t >= 'A' && t <= 'D') this.doors.push({ k: t.toLowerCase(), m: add(new THREE.BoxGeometry(0.9, 0.74, 0.9), th.mat(th.door, { glow: !!glow, transparent: true, opacity: 0.9 }), x, 0.37, y) });
       if (t === 'L') {
@@ -95,7 +109,7 @@ export class Renderer {
     ex.rotation.x = -Math.PI / 2; this.exit = ex;
     this.gem = L.gem ? add(new THREE.OctahedronGeometry(0.22), th.mat(th.gem, { glow: true, ei: 0.7 }), L.gem[0], 0.45, L.gem[1]) : null;
     this.boxes = L.boxes.map(([x, y]) => add(new THREE.BoxGeometry(0.74, 0.74, 0.74), th.mat(th.crate), x, 0.37, y));
-    this.actors = []; this.dots = null; this.marks = [];
+    this.actors = []; this.dots = null; this.marks = []; this.eyes = null;
     this.resize();
   }
 
@@ -128,7 +142,8 @@ export class Renderer {
       const tx = a.x, tz = a.y;
       if (snap) g.position.set(tx, 0, tz);
       const dx = tx - g.userData.tx, dz = tz - g.userData.tz;
-      if (dx || dz) g.rotation.y = Math.atan2(dx, dz);
+      if (a.face) g.rotation.y = FACE[a.face]; // turns even when it only bumped
+      else if (dx || dz) g.rotation.y = Math.atan2(dx, dz);
       Object.assign(g.userData, { tx, tz, alive: a.alive, fell: a.fell });
       if (a.blocked && !snap) this.mark(g);
       if (st.frozen && st.frozen[i] && !snap) this.mark(g, true); // paused because you were looking at it
@@ -140,6 +155,7 @@ export class Renderer {
       if (snap) { m.position.set(b.x, 0.37, b.y); m.visible = !b.gone; }
     });
     for (const k in this.pits) this.pits[k].visible = st.filled.includes(k);
+    this.setSight(st.sight || []);
     if (this.gem) this.gem.visible = !st.gem;
   }
 
@@ -152,6 +168,21 @@ export class Renderer {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
     sp.scale.setScalar(0.45); sp.position.set(0, 1.15, 0); g.add(sp);
     this.fx.push({ t: 0, max: 0.8, done: () => { g.remove(sp); sp.material.map.dispose(); sp.material.dispose(); } });
+  }
+
+  // wary rooms: a glowing strip on the floor for what each echo is looking at
+  setSight(lines) {
+    if (this.eyes) { this.scene.remove(this.eyes); this.eyes.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); this.eyes = null; }
+    if (!lines.some(c => c.length)) return;
+    const grp = this.eyes = new THREE.Group();
+    lines.forEach((cells, i) => {
+      if (!cells.length) return;
+      const [x0, y0] = cells[0], [x1, y1] = cells[cells.length - 1];
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(Math.abs(x1 - x0) + 0.8, Math.abs(y1 - y0) + 0.8),
+        new THREE.MeshBasicMaterial({ color: this.th.echoes[i % 4], transparent: true, opacity: 0.32, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.015, (y0 + y1) / 2); grp.add(m);
+    });
+    this.scene.add(grp);
   }
 
   // faint dots showing where each echo will walk if you stand still; gold dots for a hint
