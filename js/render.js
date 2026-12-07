@@ -123,6 +123,7 @@ export class Renderer {
       if (dx || dz) g.rotation.y = Math.atan2(dx, dz);
       Object.assign(g.userData, { tx, tz, alive: a.alive, fell: a.fell });
       if (a.blocked && !snap) this.mark(g);
+      if (st.frozen && st.frozen[i] && !snap) this.mark(g, true); // paused because you were looking at it
       if (snap) { g.visible = true; g.scale.setScalar(1); }
     });
     st.boxes.forEach((b, i) => {
@@ -134,10 +135,12 @@ export class Renderer {
     if (this.gem) this.gem.visible = !st.gem;
   }
 
-  mark(g) {
+  // a bubble over an actor: "!" when it bumped into something, a blue pause sign when your gaze paused it
+  mark(g, pause = false) {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(32, 32, 28, 0, 7); x.fill();
-    x.fillStyle = '#e8344e'; x.font = 'bold 44px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('!', 32, 35);
+    if (pause) { x.fillStyle = '#2f7de1'; x.fillRect(20, 18, 9, 28); x.fillRect(35, 18, 9, 28); }
+    else { x.fillStyle = '#e8344e'; x.font = 'bold 44px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('!', 32, 35); }
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
     sp.scale.setScalar(0.45); sp.position.set(0, 1.15, 0); g.add(sp);
     this.fx.push({ t: 0, max: 0.8, done: () => { g.remove(sp); sp.material.map.dispose(); sp.material.dispose(); } });

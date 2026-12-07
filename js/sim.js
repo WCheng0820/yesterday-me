@@ -8,6 +8,11 @@
 //   a-d  plate         A-D  door, open while every plate of its letter is held (by anyone or a box)
 //   > < ^ v  laser emitter, firing in that direction; it kills whoever it hits and stops at walls,
 //            closed doors and boxes
+//
+// Level flags
+//   observe: true  an echo you can see (same row or column, nothing solid or boxed in between, not on your
+//                  own cell) is paused for that tick: its tape doesn't advance, so everything after it runs a
+//                  tick later. Only the live you looks; echoes don't watch each other.
 
 export const DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
 const EMIT = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], v: [0, 1] };
@@ -15,7 +20,7 @@ export const MAX_ECHOES = 4;
 
 export function parse(level) {
   const rows = level.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
-  const L = { w, h, tile: [], start: null, exit: null, boxes: [], plates: {}, doors: {}, lasers: [], pits: [], gem: null, steps: level.steps };
+  const L = { w, h, tile: [], start: null, exit: null, boxes: [], plates: {}, doors: {}, lasers: [], pits: [], gem: null, steps: level.steps, observe: !!level.observe };
   for (let y = 0; y < h; y++) {
     L.tile.push([]);
     for (let x = 0; x < w; x++) {
@@ -46,6 +51,8 @@ export function init(L, nActors) {
     actors: Array.from({ length: nActors }, () => ({ x: L.start[0], y: L.start[1], alive: true, blocked: false, fell: false })),
     boxes: L.boxes.map(([x, y]) => ({ x, y, gone: false })),
     filled: [], open: {}, gem: false, beams: [], dead: null, win: false, pushes: 0,
+    // per echo: next tape cell to play, whether it was paused this tick, and which cell it just played (-1 = none)
+    ptr: Array(nActors - 1).fill(0), frozen: Array(nActors - 1).fill(false), played: Array(nActors - 1).fill(-1),
   };
   st.open = doorsOpen(L, st, {});
   st.beams = beams(L, st);
@@ -59,6 +66,7 @@ function clone(st) {
     actors: st.actors.map(a => ({ ...a, blocked: false })),
     boxes: st.boxes.map(b => ({ ...b })),
     filled: st.filled.slice(), open: { ...st.open },
+    ptr: st.ptr.slice(), frozen: st.frozen.map(() => false), played: st.played.map(() => -1),
   };
 }
 
@@ -130,24 +138,65 @@ export function step(L, prev, actions) {
   return st;
 }
 
+// Can the live you (last actor) see actor a? Same row or column, a different cell, and nothing solid or a box in between.
+export function sees(L, st, a) {
+  const me = st.actors[st.actors.length - 1];
+  if (!a.alive || !me.alive || (a.x === me.x && a.y === me.y)) return false;
+  if (a.x !== me.x && a.y !== me.y) return false;
+  const dx = Math.sign(a.x - me.x), dy = Math.sign(a.y - me.y);
+  for (let x = me.x + dx, y = me.y + dy; x !== a.x || y !== a.y; x += dx, y += dy) if (solid(L, st, x, y) || boxAt(st, x, y)) return false;
+  return true;
+}
+
+// One tick with echoes reading their tapes. Each echo plays the cell under its own tape pointer;
+// in observe rooms an echo you can see at the start of the tick is paused instead.
+export function advance(L, prev, echoes, mine) {
+  const acts = [], ptr = prev.ptr.slice(), frozen = [], played = [];
+  echoes.forEach((tape, i) => {
+    const hold = L.observe && sees(L, prev, prev.actors[i]);
+    frozen.push(hold);
+    if (hold) { acts.push('W'); played.push(-1); return; }
+    acts.push(tape[ptr[i]] || 'W'); played.push(ptr[i] < tape.length ? ptr[i] : -1); ptr[i]++;
+  });
+  const st = step(L, prev, [...acts, mine]);
+  st.ptr = ptr; st.frozen = frozen; st.played = played;
+  return st;
+}
+
 // Play one whole round: echoes replay their recordings while you play `mine`. Returns every state.
 export function runRound(L, echoes, mine) {
   let st = init(L, echoes.length + 1);
   const states = [st];
   for (let t = 0; t < mine.length && !st.dead && !st.win; t++) {
-    st = step(L, st, [...echoes.map(r => r[t] || 'W'), mine[t]]);
+    st = advance(L, st, echoes, mine[t]);
     states.push(st);
   }
   return states;
+}
+
+// Tape splicing. 'x' cuts the cell at pos (later cells move a tick earlier); 'w' inserts a wait at pos
+// (later cells move a tick later; the last cell drops off the end). Tapes keep their length.
+export function splice(tape, kind, pos) {
+  return kind === 'x' ? tape.slice(0, pos) + tape.slice(pos + 1) + 'W' : (tape.slice(0, pos) + 'W' + tape.slice(pos)).slice(0, tape.length);
+}
+
+// The locked tapes a level starts with ("yesterday's tapes"), padded to the round length.
+// withEdits applies the level's reference splices (sol.edits: [echo, 'x'|'w', cell]) as the solution uses them.
+export function levelTapes(level, withEdits) {
+  const t = (level.tapes || []).map(s => s.padEnd(level.steps, 'W'));
+  if (withEdits) for (const [i, k, p] of level.edits || []) t[i] = splice(t[i], k, p);
+  return t;
 }
 
 // Mirror a level left-right (used for daily variety). Solutions swap L and R.
 export function mirror(level) {
   const flip = { '>': '<', '<': '>' };
   const w = Math.max(...level.map.map(r => r.length));
+  const lr = s => [...s].map(c => (c === 'L' ? 'R' : c === 'R' ? 'L' : c)).join('');
   return {
     ...level,
     map: level.map.map(r => [...r.padEnd(w, '#')].reverse().map(c => flip[c] || c).join('')),
-    sol: level.sol.map(s => [...s].map(c => (c === 'L' ? 'R' : c === 'R' ? 'L' : c)).join('')),
+    sol: level.sol.map(lr),
+    ...(level.tapes ? { tapes: level.tapes.map(lr) } : {}),
   };
 }

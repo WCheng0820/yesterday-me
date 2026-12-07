@@ -7,7 +7,16 @@ export const CHAPTERS = [
   { id: 2, key: 'ch2', levels: ['2-1', '2-2', '2-3'] },
   { id: 3, key: 'ch3', levels: ['3-1', '3-2', '3-3'] },
   { id: 4, key: 'ch4', levels: ['4-1', '4-2'] },
+  { id: 5, key: 'ch5', levels: ['5-1', '5-2', '5-3'] },
+  { id: 6, key: 'ch6', levels: ['6-1', '6-2', '6-3'] },
+  { id: 7, key: 'ch7', levels: ['7-1'] },
 ];
+// Chapter 5+ fields
+//   tapes: locked echo tapes the room starts with ("yesterday's tapes"); they can't be dropped or re-recorded
+//   cuts:  how many splices (cut a cell / insert a wait) the player may make on any echo tape
+//   edits: the reference solution's splices, [echo index, 'x' cut | 'w' wait, cell], applied before its rounds
+//   max:   most echoes in the room, the locked tapes included (default 4)
+//   observe: see js/sim.js; par counts only the echoes you record yourself
 
 export const LEVELS = {
   '1-1': { steps: 20, par: 0, goal: 10, map: [
@@ -101,6 +110,78 @@ export const LEVELS = {
     '#.#######.##',
     '#....A.*%.<#',
     '############'], sol: ['RRRRRRRRDD', 'RRRRRRRRR', 'UUUUUUUDDDRRRRRRR'] },
+
+  // ---- chapter 5: splicing yesterday's tape ----
+  // the tape holds the plate, then its last step walks into the pit: cut that step
+  '5-1': { steps: 14, par: 0, goal: 9, max: 1, cuts: 1, map: [
+    '#########',
+    '#@..a_###',
+    '#.#######',
+    '#.A...*%#',
+    '#########'], tapes: ['RRRWR'], edits: [[0, 'x', 4]], sol: ['DDRRRRRRR'] },
+
+  // the tape leaves the plate too soon: insert waits while it stands there
+  '5-2': { steps: 16, par: 0, goal: 14, max: 1, cuts: 2, map: [
+    '##########',
+    '#@...a...#',
+    '#.########',
+    '#.......##',
+    '######A###',
+    '#%..*....#',
+    '##########'], tapes: ['RRRRWRRR'], edits: [[0, 'w', 4], [0, 'w', 4]], sol: ['DDRRRRRDDLLLLL'] },
+
+  // door B opens a tick later than it did yesterday (you hold its plate on your way): delay the tape, then cut its fall
+  '5-3': { steps: 14, par: 0, goal: 11, cuts: 2, map: [
+    '###########',
+    '#@..B..a###',
+    '#.#####_###',
+    '#.b..*...A%',
+    '###########'], tapes: ['RRRRRRWWD'], edits: [[0, 'w', 2], [0, 'x', 9]], sol: ['DDRRRRRRRRR'] },
+
+  // ---- chapter 6: echoes pause while you look at them ----
+  // walk to the plate with the tape, then keep it in sight down the column so it stays put while you pass the door
+  '6-1': { steps: 14, par: 0, goal: 12, max: 1, observe: true, map: [
+    '#######',
+    '#@...a#',
+    '#####.#',
+    '#####.#',
+    '#####A#',
+    '#%..*.#',
+    '#######'], tapes: ['RRRRWL'], sol: ['RRRRDDDDLLLL'] },
+
+  // the tape's plate also opens the laser gate: watch it along row 3 until you are across the lane
+  '6-2': { steps: 20, par: 0, goal: 18, max: 1, observe: true, map: [
+    '###########',
+    '#####@#####',
+    '#####.#####',
+    '#..*....a##',
+    '#.......A<#',
+    '#.#########',
+    '#........A%',
+    '###########'], tapes: ['DDRRR'], sol: ['DDLLLLDDDRRRRRRRRR'] },
+
+  // two tapes: hold the right one with your eyes, but walk in step with the left one so it never stops
+  '6-3': { steps: 20, par: 0, goal: 18, max: 2, observe: true, map: [
+    '###########',
+    '#####@#####',
+    '#####.#####',
+    '#.*.....a##',
+    '#.......A<#',
+    '#.#########',
+    '#..c..C..A%',
+    '###########'], tapes: ['DDRRR', 'DDLLLLDDDRR'], sol: ['DDLLLLDDDRRRRRRRRR'] },
+
+  // ---- chapter 7: everything at once ----
+  // both of yesterday's tapes end with one step too many; splice them, then watch and walk as in 6-3
+  '7-1': { steps: 20, par: 0, goal: 18, max: 2, observe: true, cuts: 2, map: [
+    '###########',
+    '#####@#####',
+    '#####.#####',
+    '#.......a##',
+    '#.......A<#',
+    '#.#########',
+    '#.*c..C..A%',
+    '###########'], tapes: ['DDRRRWWD', 'DDLLLLDDDRRR'], edits: [[0, 'x', 7], [1, 'x', 11]], sol: ['DDLLLLDDDRRRRRRRRR'] },
 };
 
 export const ORDER = CHAPTERS.flatMap(c => c.levels);

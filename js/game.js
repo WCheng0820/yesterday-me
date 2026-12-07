@@ -1,6 +1,6 @@
 // Yesterday Me: rounds, recording, progress, daily systems and the panels.
 import { t, lang, onLang, LANGS, setLang } from './i18n.js';
-import { parse, init, step, runRound, mirror, MAX_ECHOES } from './sim.js';
+import { parse, init, advance, runRound, mirror, splice, levelTapes, sees, MAX_ECHOES } from './sim.js';
 import { LEVELS, CHAPTERS, ORDER, chapterOf } from './levels.js';
 import { THEMES, THEME_ORDER, UNLOCK } from './themes.js';
 import { Renderer } from './render.js';
@@ -107,13 +107,17 @@ function bump(k, v = 1) {
 /* ---------- play ---------- */
 let P = null;
 const last = () => P.states[P.states.length - 1];
-const maxEchoes = () => (P.mod === 'tight' ? P.def.par : MAX_ECHOES);
+// locked tapes (yesterday's) count toward the room's echo limit; the daily 'tight' rule allows only par of your own
+const maxEchoes = () => (P.mod === 'tight' ? P.locked + P.def.par : P.def.max ?? MAX_ECHOES);
+const cutsLeft = () => (P.def.cuts || 0) - P.edits.length;
 const levelOpen = id => { const i = ORDER.indexOf(id); return i <= 0 || !!S.stars[ORDER[i - 1]]; };
 
 function startLevel(id, daily) {
   const pick = daily ? dailyPick(S.daily.date) : null;
   const def = pick ? pick.def : LEVELS[id];
-  P = { id: pick ? pick.id : id, def, L: parse(def), echoes: [], mine: '', states: null, daily: !!pick, mod: pick ? pick.mod : 'none', mir: pick && pick.mir, hint: null, busy: false };
+  P = { id: pick ? pick.id : id, def, L: parse(def), echoes: levelTapes(def, false), mine: '', states: null, daily: !!pick, mod: pick ? pick.mod : 'none', mir: pick && pick.mir, hint: null, busy: false,
+    edits: [], cut: false, tool: 'x' };
+  P.locked = P.echoes.length;
   if (!daily) S.last = id;
   renderer.load(P.L);
   closeSheet(); $('#modal').hidden = true; hideBanner();
@@ -135,16 +139,18 @@ function resetRound() {
 }
 function paths() {
   const n = P.echoes.length;
-  const st = runRound(P.L, P.echoes, 'W'.repeat(P.def.steps));
+  // preview where each echo goes if you stay out of its sight (in observe rooms standing still would pause them)
+  const st = runRound({ ...P.L, observe: false }, P.echoes, 'W'.repeat(P.def.steps));
   const ps = P.echoes.map((_, i) => st.map(s => [s.actors[i].x, s.actors[i].y]));
   renderer.setPaths(ps, P.hint && P.hint.i === n ? P.hint.pts : null);
 }
 
 function act(a) {
   if (!P || P.busy || !$('#modal').hidden || !$('#shelf').hidden) return;
+  if (P.cut) { toast(t('cutHelp')); return; }
   if (P.mine.length >= P.def.steps) return;
   const prev = last();
-  const next = step(P.L, prev, [...P.echoes.map(r => r[prev.tick] || 'W'), a]);
+  const next = advance(P.L, prev, P.echoes, a);
   P.states.push(next); P.mine += a;
   renderer.setState(next);
   const me = next.actors[next.actors.length - 1];
@@ -168,6 +174,7 @@ function act(a) {
   hud();
 }
 function undo() {
+  if (P && P.cut) { undoCut(); return; }
   if (!P || P.busy || !P.mine.length) return;
   P.mine = P.mine.slice(0, -1); P.states.pop();
   renderer.setActors(P.echoes.length + 1); renderer.setState(last(), true); sfx('ui'); hud();
@@ -185,23 +192,52 @@ function record(auto) {
   toast(t('recorded', { n: P.echoes.length }));
   resetRound(); mark();
 }
-function dropEcho() { if (!P || P.busy || !P.echoes.length) return; P.echoes.pop(); sfx('ui'); resetRound(); }
-function restartLevel() { if (!P || P.busy) return; P.echoes = []; P.hint = null; resetRound(); }
+function dropEcho() {
+  if (!P || P.busy || !P.echoes.length) return;
+  if (P.echoes.length <= P.locked) { toast(t('lockedTape')); return; }
+  const i = P.echoes.length - 1;
+  P.echoes.pop(); P.edits = P.edits.filter(e => e.i !== i); // splices on a dropped tape are refunded
+  sfx('ui'); resetRound();
+}
+function restartLevel() { if (!P || P.busy) return; P.echoes = levelTapes(P.def, false); P.edits = []; P.cut = false; P.hint = null; resetRound(); }
+
+/* ---------- splicing ---------- */
+function setCut(on) {
+  if (!P || P.busy) return;
+  if (on && !P.echoes.length) { toast(t('cutNone')); return; }
+  P.cut = on; sfx('ui'); hud();
+}
+function spliceAt(i, c) {
+  if (!P.cut || P.busy) return;
+  if (cutsLeft() <= 0) { toast(t('noCuts')); return; }
+  P.edits.push({ i, before: P.echoes[i] });
+  P.echoes[i] = splice(P.echoes[i], P.tool, c);
+  sfx('record'); toast(t('cutDone', { e: i + 1, c: c + 1, k: t('tool.' + P.tool) }), t('cutLeft', { n: cutsLeft() }));
+  resetRound(); mark();
+}
+function undoCut() {
+  if (!P.edits.length) { toast(t('cutNothing')); return; }
+  const e = P.edits.pop(); P.echoes[e.i] = e.before; sfx('ui'); resetRound();
+}
+
 function hint() {
   if (!P || P.busy) return;
   if (P.hint && P.hint.i === P.echoes.length) { toast(t('hintShown')); return; }
   if (S.sand < HINT_COST) { toast(t('hintNoSand', { n: HINT_COST })); return; }
-  const sol = P.def.sol, i = Math.min(P.echoes.length, sol.length - 1);
-  const st = runRound(P.L, sol.slice(0, i), sol[i]);
+  // the reference solution: yesterday's tapes with its splices, then its own rounds
+  const sol = P.def.sol, own = P.echoes.length - P.locked, i = Math.max(0, Math.min(own, sol.length - 1));
+  const tapes = [...levelTapes(P.def, true), ...sol.slice(0, i)];
+  const st = runRound(P.L, tapes, sol[i]);
   P.hint = { i: P.echoes.length, pts: st.map(s => { const a = s.actors[s.actors.length - 1]; return [a.x, a.y]; }) };
   S.sand -= HINT_COST; paths(); mark();
-  toast(t('hintShown'), i > 0 ? t('hintWarn') : '');
+  const edits = (P.def.edits || []).map(([e, k, c]) => t('hintEdit', { e: e + 1, c: c + 1, k: t('tool.' + k) }));
+  toast(t('hintShown'), edits.length ? edits.join('；') : i > 0 ? t('hintWarn') : '');
 }
 
 function win(st) {
   P.busy = true; sfx('win'); renderer.burst('win');
   // stars: 1 for clearing, +1 if the winning round took no more than the step goal, +1 for the gem
-  const ech = P.echoes.length, steps = P.mine.length, fast = steps <= P.def.goal, stars = 1 + (fast ? 1 : 0) + (st.gem ? 1 : 0);
+  const ech = P.echoes.length - P.locked, steps = P.mine.length, fast = steps <= P.def.goal, stars = 1 + (fast ? 1 : 0) + (st.gem ? 1 : 0);
   let gain = 0, rank = '';
   if (P.daily) {
     const score = ech * 100 + steps, d = S.daily;
@@ -245,23 +281,42 @@ function hud() {
   const ch = chapterOf(P.id), N = P.def.steps, k = P.mine.length, n = P.echoes.length;
   $('#lvName').textContent = P.daily ? t('dailyT') : P.id + ' · ' + t(ch.key);
   const seg = (l, v) => `<span><small>${esc(t(l))}</small><b>${v}</b></span>`;
-  $('#lcd').innerHTML = seg('lcdR', n + 1) + seg('lcdE', n + '/' + maxEchoes()) + (P.daily ? '' : seg('lcdP', '≤' + pad(P.def.goal)).replace('<span>', k > P.def.goal ? '<span class="over">' : '<span>')) + seg('lcdS', pad(k) + '/' + pad(N))
+  $('#lcd').innerHTML = seg('lcdR', n - P.locked + 1) + seg('lcdE', n + '/' + maxEchoes()) + (P.daily ? '' : seg('lcdP', '≤' + pad(P.def.goal)).replace('<span>', k > P.def.goal ? '<span class="over">' : '<span>')) + seg('lcdS', pad(k) + '/' + pad(N))
     + `<span class="recdot${k ? ' on' : ''}">REC</span>`;
-  // one row per tape: each cell is the key pressed on that tick; the column under the playhead is what happens next
-  const cells = (str, who) => Array.from({ length: N }, (_, j) => {
-    const c = str[j] || '', bk = who >= 0 && j < k && P.states[j + 1] && P.states[j + 1].actors[who] && P.states[j + 1].actors[who].blocked;
-    return `<i class="${j < k ? 'p' : ''}${j === k ? ' now' : ''}${bk ? ' bk' : ''}">${c ? ARW[c] : ''}</i>`;
-  }).join('');
+  // one row per tape: each cell is a key press; an echo's own playhead ("now") is the cell it plays next.
+  // Echoes have their own playheads because in observe rooms your gaze pauses them.
+  const cur = last();
+  const echoCells = i => {
+    const done = new Set(), bk = new Set();
+    for (let s = 1; s < P.states.length; s++) { const c = P.states[s].played[i]; if (c >= 0) { done.add(c); if (P.states[s].actors[i].blocked) bk.add(c); } }
+    return Array.from({ length: N }, (_, j) => `<i data-c="${j}" class="${done.has(j) ? 'p' : ''}${j === cur.ptr[i] ? ' now' : ''}${bk.has(j) ? ' bk' : ''}">${ARW[P.echoes[i][j]] || ''}</i>`).join('');
+  };
+  const myCells = Array.from({ length: N }, (_, j) => `<i class="${j < k ? 'p' : ''}${j === k ? ' now' : ''}">${ARW[P.mine[j]] || ''}</i>`).join('');
   $('#tracks').style.setProperty('--n', N);
-  $('#tracks').innerHTML = P.echoes.map((r, i) => `<div class="trk" style="--c:${echoCol(i)}"><span class="th">${i + 1}</span><div class="cells">${cells(r, i)}</div>`
-      + (i === n - 1 ? `<button type="button" class="erase" id="bDrop" title="${esc(t('erase'))}" aria-label="${esc(t('erase'))}">✕</button>` : '<span class="erase-sp"></span>') + '</div>').join('')
-    + `<div class="trk me"><span class="th">${esc(t('trkYou'))}</span><div class="cells">${cells(P.mine, -1)}</div><span class="erase-sp"></span></div>`;
+  $('#tracks').innerHTML = P.echoes.map((r, i) => {
+    const watched = P.L.observe && sees(P.L, cur, cur.actors[i]); // paused next tick
+    const label = i < P.locked ? t('trkY', { n: i + 1 }) : i + 1;
+    return `<div class="trk${i < P.locked ? ' lk' : ''}${watched ? ' eye' : ''}" data-e="${i}" style="--c:${echoCol(i)}"><span class="th" title="${esc(i < P.locked ? t('lockedTape') : '')}">${watched ? '⏸' : esc(label)}</span><div class="cells">${echoCells(i)}</div>`
+      + (i === n - 1 && i >= P.locked ? `<button type="button" class="erase" id="bDrop" title="${esc(t('erase'))}" aria-label="${esc(t('erase'))}">✕</button>` : '<span class="erase-sp"></span>') + '</div>';
+  }).join('')
+    + `<div class="trk me"><span class="th">${esc(t('trkYou'))}</span><div class="cells">${myCells}</div><span class="erase-sp"></span></div>`;
+  // splice controls
+  const canCut = (P.def.cuts || 0) > 0;
+  $('#bCut').hidden = !canCut;
+  $('#cutL').textContent = t('kCut') + ' ' + cutsLeft();
+  $('#bCut').classList.toggle('on', P.cut);
+  $('.deck').classList.toggle('cutting', P.cut);
+  $('#cutbar').hidden = !P.cut;
+  if (P.cut) {
+    $('#cutN').textContent = t('cutLeft', { n: cutsLeft() });
+    for (const b of document.querySelectorAll('#cutbar [data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === P.tool ? 'true' : 'false');
+  }
   $('#hintL').textContent = t('kHint') + ' ' + HINT_COST;
   $('#bHint').title = t('hint', { n: HINT_COST });
   $('#bRecord').title = t('record'); $('#bRound').title = t('retryRound'); $('#bRestart').title = t('restart');
-  $('#bUndo').disabled = !k;
-  $('#bRecord').disabled = !k;
-  $('#bRestart').disabled = !n;
+  $('#bUndo').disabled = P.cut ? !P.edits.length : !k;
+  $('#bRecord').disabled = !k || P.cut;
+  $('#bRestart').disabled = n === P.locked && !P.edits.length;
   fitView();
 }
 // keep the room inside the space between the label sticker and the deck
@@ -393,7 +448,8 @@ function press(a) { act(a); clearInterval(hold); hold = setInterval(() => act(a)
 const release = () => { clearInterval(hold); hold = null; };
 window.addEventListener('keydown', e => {
   if (e.target.closest?.('input,select,textarea') || !$('#auth').hidden) return;
-  if (e.key === 'Escape') { if (!$('#shelf').hidden) closeSheet(); return; }
+  if (e.key === 'Escape') { if (!$('#shelf').hidden) closeSheet(); else if (P && P.cut) setCut(false); return; }
+  if ((e.key === 'c' || e.key === 'C') && P && (P.def.cuts || 0) > 0 && $('#shelf').hidden) { setCut(!P.cut); return; }
   if (!$('#shelf').hidden) return;
   if (e.repeat) { if (KEYS[e.key]) e.preventDefault(); return; }
   if (KEYS[e.key]) { e.preventDefault(); press(KEYS[e.key]); }
@@ -423,7 +479,17 @@ $('#bRecord').addEventListener('click', () => record(false));
 $('#bRound').addEventListener('click', () => { if (P && !P.busy) { resetRound(); sfx('ui'); } });
 $('#bRestart').addEventListener('click', () => { restartLevel(); sfx('ui'); });
 $('#bHint').addEventListener('click', hint);
-$('#tracks').addEventListener('click', e => { if (e.target.closest('#bDrop')) dropEcho(); });
+$('#tracks').addEventListener('click', e => {
+  if (e.target.closest('#bDrop')) { dropEcho(); return; }
+  const cell = e.target.closest('.trk[data-e] i[data-c]');
+  if (cell && P && P.cut) spliceAt(+cell.closest('.trk').dataset.e, +cell.dataset.c);
+});
+$('#bCut').addEventListener('click', () => setCut(!P.cut));
+$('#cutbar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tool) { P.tool = b.dataset.tool; sfx('ui'); hud(); }
+  else if (b.id === 'cutDone') setCut(false);
+});
 
 /* ---------- leaderboard hook ---------- */
 let boardRows = null; // null = not signed in, [] = empty
