@@ -4,6 +4,7 @@ import { parse, init, advance, runRound, mirror, splice, levelTapes, sees, MAX_E
 import { LEVELS, CHAPTERS, ORDER, chapterOf } from './levels.js';
 import { THEMES, THEME_ORDER, UNLOCK } from './themes.js';
 import { Renderer } from './render.js';
+import { Guide, Manual } from './guide.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -18,7 +19,7 @@ const QR = [15, 25, 40];
 const MODS = ['none', 'tight', 'gemrun'];
 
 const fresh = () => ({ stars: {}, sand: 30, theme: 'toy', themes: { toy: 1 }, login: { last: '', streak: 0, claimed: '' }, maxStreak: 0,
-  daily: null, stats: { clears: 0, paradox: 0, pushes: 0, echoes: 0 }, sound: true, seen: Date.now(), last: '1-1' });
+  daily: null, stats: { clears: 0, paradox: 0, pushes: 0, echoes: 0 }, sound: true, seen: Date.now(), last: '1-1', tut: {} });
 let S = fresh();
 let changed = () => {}, dailyCb = null;
 const mark = () => { changed(); badges(); };
@@ -125,6 +126,7 @@ function startLevel(id, daily) {
   const tip = daily ? modText() : t('tip.' + id);
   showTip(tip);
   mark();
+  Guide.level(daily ? null : id);
 }
 function modText() {
   const m = P.mod === 'tight' ? t('mod.tight', { n: P.def.par }) : t('mod.' + P.mod);
@@ -146,7 +148,7 @@ function paths() {
 }
 
 function act(a) {
-  if (!P || P.busy || !$('#modal').hidden || !$('#shelf').hidden) return;
+  if (!P || P.busy || !$('#modal').hidden || !$('#shelf').hidden || Manual.isOpen()) return;
   if (P.cut) { toast(t('cutHelp')); return; }
   if (P.mine.length >= P.def.steps) return;
   const prev = last();
@@ -172,6 +174,9 @@ function act(a) {
   }
   if (P.mine.length >= P.def.steps) record(true);
   hud();
+  Guide.emit('move');
+  if ('abcd'.includes(P.L.tile[me.y][me.x])) Guide.emit('plate');
+  if (next.frozen.some(Boolean)) Guide.emit('freeze');
 }
 function undo() {
   if (P && P.cut) { undoCut(); return; }
@@ -191,6 +196,7 @@ function record(auto) {
   S.stats.echoes++; bump('echo'); sfx('record');
   toast(t('recorded', { n: P.echoes.length }));
   resetRound(); mark();
+  Guide.emit('record');
 }
 function dropEcho() {
   if (!P || P.busy || !P.echoes.length) return;
@@ -206,6 +212,7 @@ function setCut(on) {
   if (!P || P.busy) return;
   if (on && !P.echoes.length) { toast(t('cutNone')); return; }
   P.cut = on; sfx('ui'); hud();
+  Guide.emit(on ? 'cutOn' : 'cutOff');
 }
 function spliceAt(i, c) {
   if (!P.cut || P.busy) return;
@@ -214,6 +221,7 @@ function spliceAt(i, c) {
   P.echoes[i] = splice(P.echoes[i], P.tool, c);
   sfx('record'); toast(t('cutDone', { e: i + 1, c: c + 1, k: t('tool.' + P.tool) }), t('cutLeft', { n: cutsLeft() }));
   resetRound(); mark();
+  Guide.emit('splice');
 }
 function undoCut() {
   if (!P.edits.length) { toast(t('cutNothing')); return; }
@@ -236,6 +244,7 @@ function hint() {
 
 function win(st) {
   P.busy = true; sfx('win'); renderer.burst('win');
+  Guide.emit('win');
   // stars: 1 for clearing, +1 if the winning round took no more than the step goal, +1 for the gem
   const ech = P.echoes.length - P.locked, steps = P.mine.length, fast = steps <= P.def.goal, stars = 1 + (fast ? 1 : 0) + (st.gem ? 1 : 0);
   let gain = 0, rank = '';
@@ -447,7 +456,7 @@ let hold = null;
 function press(a) { act(a); clearInterval(hold); hold = setInterval(() => act(a), 160); }
 const release = () => { clearInterval(hold); hold = null; };
 window.addEventListener('keydown', e => {
-  if (e.target.closest?.('input,select,textarea') || !$('#auth').hidden) return;
+  if (e.target.closest?.('input,select,textarea') || !$('#auth').hidden || Manual.isOpen()) return;
   if (e.key === 'Escape') { if (!$('#shelf').hidden) closeSheet(); else if (P && P.cut) setCut(false); return; }
   if ((e.key === 'c' || e.key === 'C') && P && (P.def.cuts || 0) > 0 && $('#shelf').hidden) { setCut(!P.cut); return; }
   if (!$('#shelf').hidden) return;
@@ -485,6 +494,12 @@ $('#tracks').addEventListener('click', e => {
   if (cell && P && P.cut) spliceAt(+cell.closest('.trk').dataset.e, +cell.dataset.c);
 });
 $('#bCut').addEventListener('click', () => setCut(!P.cut));
+for (const id of ['#bManual', '#bManual2', '#bManual3']) $(id).addEventListener('click', () => Manual.open());
+$('#bTutReset').addEventListener('click', () => {
+  Guide.reset(); sfx('ui'); closeSheet();
+  toast(t('tutResetDone'));
+  if (P && !P.daily) startLevel(P.id); // replays this room's guide if it has one
+});
 $('#cutbar').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.tool) { P.tool = b.dataset.tool; sfx('ui'); hud(); }
@@ -500,12 +515,14 @@ function normalise(d) {
   s.login = Object.assign(fresh().login, (d && d.login) || {});
   s.stats = Object.assign(fresh().stats, (d && d.stats) || {});
   s.themes = Object.assign({ toy: 1 }, (d && d.themes) || {});
+  s.tut = Object.assign({}, (d && d.tut) || {});
   return s;
 }
 
 export const Game = {
   start(saved) {
     S = normalise(saved);
+    Guide.init({ state: () => S, save: mark, levelOpen, sfx });
     rollDay();
     applyTheme(S.theme);
     startLevel(ORDER.find(id => !S.stars[id]) || S.last || '1-1'); // pick up at the first room not yet beaten

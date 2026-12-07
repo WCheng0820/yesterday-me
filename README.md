@@ -8,6 +8,8 @@ A time-loop co-op puzzle game that runs in the browser. Every round is recorded,
   - **Tape splicing** (chapter 5): some rooms start with "yesterday's tape", a locked echo you can't erase. You can splice its track instead, cutting a cell or inserting a wait, with a limited number of splices.
   - **Watched echoes** (chapter 6): in some rooms an echo you can see (same row or column, nothing in between) pauses its tape for that step.
   - Chapter 7 combines both.
+- A step-by-step tutorial on rooms 1-1, 1-2, 5-1 and 6-1 that highlights the button to press next. You can skip it, and replay it from the rear-panel settings.
+- A VCR owner's manual (book button) with illustrated pages. Pages for splicing and watched echoes unlock when you reach those chapters.
 - A daily challenge with a modifier and a daily leaderboard, plus 3 daily tasks with a reward chest and a 7-day check-in
 - 3 selectable art styles. **Toy** is open from the start. **Paper** unlocks when you clear chapter 1, and **Neon** unlocks with a 7-day check-in streak
 - 6 languages: 简体中文, 繁體中文, English, 日本語, 한국어, Bahasa Melayu
@@ -59,6 +61,7 @@ js/levels.js          rooms, par values and reference solutions
 js/render.js          Three.js room renderer
 js/themes.js          toy / paper / neon art styles
 js/game.js            rounds, echoes, stars, daily systems, UI
+js/guide.js           tutorial coach and owner's manual
 js/i18n.js            translations
 js/main.js            boot, saves, Firebase
 tests/levels.test.mjs solvability test
