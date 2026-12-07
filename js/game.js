@@ -141,7 +141,7 @@ function paths() {
 }
 
 function act(a) {
-  if (!P || P.busy || !$('#modal').hidden || !$('#sheet').hidden) return;
+  if (!P || P.busy || !$('#modal').hidden || !$('#shelf').hidden) return;
   if (P.mine.length >= P.def.steps) return;
   const prev = last();
   const next = step(P.L, prev, [...P.echoes.map(r => r[prev.tick] || 'W'), a]);
@@ -236,51 +236,77 @@ function win(st) {
 }
 
 /* ---------- HUD ---------- */
+const ARW = { U: '↑', D: '↓', L: '←', R: '→', W: '·' };
+const hex = n => '#' + n.toString(16).padStart(6, '0');
+const echoCol = n => hex(THEMES[S.theme].echoes[n % 4]);
 function hud() {
   if (!P) return;
-  const ch = chapterOf(P.id);
+  const ch = chapterOf(P.id), N = P.def.steps, k = P.mine.length, n = P.echoes.length;
   $('#lvName').textContent = P.daily ? t('dailyT') : P.id + ' · ' + t(ch.key);
-  $('#roundC').textContent = t('round', { n: P.echoes.length + 1 });
-  $('#echoC').textContent = t('echoes', { n: P.echoes.length, m: maxEchoes() });
-  $('#stepT').textContent = t('steps', { n: P.mine.length, m: P.def.steps });
-  $('#stepBar').style.width = (P.mine.length / P.def.steps * 100) + '%';
-  $('#parC').textContent = t('par', { n: P.def.par });
-  const col = n => '#' + THEMES[S.theme].echoes[n % 4].toString(16).padStart(6, '0');
-  $('#echoList').innerHTML = P.echoes.map((_, i) => `<span class="ech" style="--c:${col(i)}">${i + 1}</span>`).join('')
-    + (P.echoes.length ? `<button class="mini" id="bDrop" title="${esc(t('dropEcho'))}">${esc(t('dropEcho'))}</button>` : '');
-  $('#bHint').textContent = t('hint', { n: HINT_COST });
-  $('#bUndo').disabled = !P.mine.length;
-  $('#bRecord').disabled = !P.mine.length;
+  const seg = (l, v) => `<span><small>${esc(t(l))}</small><b>${v}</b></span>`;
+  $('#lcd').innerHTML = seg('lcdR', n + 1) + seg('lcdE', n + '/' + maxEchoes()) + seg('lcdP', P.def.par) + seg('lcdS', pad(k) + '/' + pad(N))
+    + `<span class="recdot${k ? ' on' : ''}">REC</span>`;
+  // one row per tape: each cell is the key pressed on that tick; the column under the playhead is what happens next
+  const cells = (str, who) => Array.from({ length: N }, (_, j) => {
+    const c = str[j] || '', bk = who >= 0 && j < k && P.states[j + 1] && P.states[j + 1].actors[who] && P.states[j + 1].actors[who].blocked;
+    return `<i class="${j < k ? 'p' : ''}${j === k ? ' now' : ''}${bk ? ' bk' : ''}">${c ? ARW[c] : ''}</i>`;
+  }).join('');
+  $('#tracks').style.setProperty('--n', N);
+  $('#tracks').innerHTML = P.echoes.map((r, i) => `<div class="trk" style="--c:${echoCol(i)}"><span class="th">${i + 1}</span><div class="cells">${cells(r, i)}</div>`
+      + (i === n - 1 ? `<button type="button" class="erase" id="bDrop" title="${esc(t('erase'))}" aria-label="${esc(t('erase'))}">✕</button>` : '<span class="erase-sp"></span>') + '</div>').join('')
+    + `<div class="trk me"><span class="th">${esc(t('trkYou'))}</span><div class="cells">${cells(P.mine, -1)}</div><span class="erase-sp"></span></div>`;
+  $('#hintL').textContent = t('kHint') + ' ' + HINT_COST;
+  $('#bHint').title = t('hint', { n: HINT_COST });
+  $('#bRecord').title = t('record'); $('#bRound').title = t('retryRound'); $('#bRestart').title = t('restart');
+  $('#bUndo').disabled = !k;
+  $('#bRecord').disabled = !k;
+  $('#bRestart').disabled = !n;
+  fitView();
 }
+// keep the room inside the space between the label sticker and the deck
+function fitView() {
+  const h = innerHeight, top = $('#sticker').getBoundingClientRect().bottom + 8, bottom = h - $('#dock').getBoundingClientRect().top + 8;
+  renderer.setInset(Math.max(0, top), Math.max(0, bottom));
+}
+new ResizeObserver(() => fitView()).observe($('#dock'));
 function showTip(s) { const el = $('#tip'); el.textContent = s || ''; el.hidden = !s; }
 
 /* ---------- panels ---------- */
+// 'front' = the shelf of tapes with today's shelf at the bottom; 'back' = the rear panel (settings)
 let sheet = '';
-function openSheet(k) { sheet = k; $('#sheet').hidden = false; renderSheet(); $('#panelX').focus({ preventScroll: true }); sfx('ui'); }
-function closeSheet() { sheet = ''; $('#sheet').hidden = true; }
+function openSheet(k) {
+  sheet = k === 'settings' ? 'back' : 'front';
+  $('#shelf').hidden = false; renderSheet(); sfx('ui');
+  $('#shelfX').focus({ preventScroll: true });
+  if (k === 'today') $('#todayShelf')?.scrollIntoView({ block: 'start' });
+  else if (sheet === 'front') $('#front .tape.cur')?.scrollIntoView({ block: 'center' });
+}
+function closeSheet() { sheet = ''; $('#shelf').hidden = true; }
 function renderSheet() {
   if (!sheet) return;
-  $('#panelT').textContent = t(sheet === 'levels' ? 'levelsT' : sheet === 'today' ? 'tab.today' : 'settings');
-  $('#pane').hidden = sheet === 'settings'; $('#settings').hidden = sheet !== 'settings';
-  if (sheet === 'levels') $('#pane').innerHTML = levelsHTML();
-  else if (sheet === 'today') $('#pane').innerHTML = todayHTML();
-  else settingsRender();
+  const back = sheet === 'back';
+  $('#shelfT').textContent = t(back ? 'backT' : 'shelfT');
+  $('#flipL').textContent = t(back ? 'toFront' : 'backT');
+  $('#shelf').classList.toggle('flipped', back);
+  $('#front').hidden = back; $('#back').hidden = !back;
+  if (back) settingsRender();
+  else { const y = $('#front').scrollTop; $('#front').innerHTML = shelvesHTML() + todayHTML(); $('#front').scrollTop = y; }
   updCD();
 }
 
-function levelsHTML() {
-  const d = dailyPick(S.daily.date);
-  return `<button class="dailycard" data-a="daily"><b>${t('dailyT')}</b><span>${d.id}${d.mir ? ' ↔' : ''} · ${d.mod === 'tight' ? t('mod.tight', { n: d.def.par }) : t('mod.' + d.mod)}</span>
-    <em>${S.daily.best ? t('best', { e: S.daily.best.ech, s: S.daily.best.steps }) : t('play')}</em></button>`
-    + CHAPTERS.map(c => {
-      const got = c.levels.reduce((s, id) => s + (S.stars[id] || 0), 0);
-      return `<h3>${t('chapter', { n: c.id })} · ${t(c.key)} <small>${got}/${c.levels.length * 3} ★</small></h3><div class="lvgrid">`
-        + c.levels.map(id => {
-          const open = levelOpen(id), s = S.stars[id] || 0;
-          return `<button class="lv${P && P.id === id && !P.daily ? ' cur' : ''}" data-a="lv" data-id="${id}" ${open ? '' : 'disabled'}>
-            <b>${id}</b><span class="st">${open ? '★'.repeat(s) + '☆'.repeat(3 - s) : t('locked')}</span></button>`;
-        }).join('') + '</div>';
-    }).join('');
+const STAR = '★', NOSTAR = '☆';
+function shelvesHTML() {
+  return CHAPTERS.map((c, ci) => {
+    const got = c.levels.reduce((s, id) => s + (S.stars[id] || 0), 0);
+    return `<section class="shelfrow"><h3 class="sh-lab"><span>${t('chapter', { n: c.id })} · ${t(c.key)}</span><small>${got}/${c.levels.length * 3} ${STAR}</small></h3>
+      <div class="tapes">${c.levels.map(id => {
+        const open = levelOpen(id), s = S.stars[id] || 0, cur = P && P.id === id && !P.daily;
+        return `<button class="tape${cur ? ' cur' : ''}" data-a="lv" data-id="${id}" ${open ? '' : 'disabled'} style="--tc:${echoCol(ci)}">
+          <span class="t-band"></span><b class="t-id">${id}</b>
+          <span class="t-st" aria-label="${s}/3">${open ? STAR.repeat(s) + NOSTAR.repeat(3 - s) : t('locked')}</span>
+          <span class="t-reel"></span></button>`;
+      }).join('')}</div><div class="plank"></div></section>`;
+  }).join('');
 }
 
 function todayHTML() {
@@ -289,10 +315,12 @@ function todayHTML() {
   const board = boardRows === null ? `<p class="muted">${t('boardLogin')}</p>`
     : !boardRows.length ? `<p class="muted">${t('boardEmpty')}</p>`
     : `<ol class="board">${boardRows.map((r, i) => `<li class="${r.me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}${r.me ? ' · ' + t('you') : ''}</b><em>${t('boardRow', { e: r.ech, s: r.steps })}</em></li>`).join('')}</ol>`;
-  return `<div class="dailybox"><div><b>${t('dailyT')}</b><p>${pk.id}${pk.mir ? ' ' + t('mirrored') : ''}<br>${pk.mod === 'tight' ? t('mod.tight', { n: pk.def.par }) : t('mod.' + pk.mod)}</p>
-      ${d.best ? `<p class="muted">${t('best', { e: d.best.ech, s: d.best.steps })}</p>` : ''}</div>
-      <button class="pri" data-a="daily">${t('play')}</button></div>
-    <h3>${t('board')}</h3>${board}
+  return `<section class="shelfrow today" id="todayShelf"><h3 class="sh-lab"><span>${t('tab.today')}</span><small id="cd"></small></h3>
+    <div class="today-grid"><div class="tcol">
+    <button class="vhs" data-a="daily"><span class="v-win"><i></i><i></i></span>
+      <span class="v-lab"><b>${t('dailyT')}</b><span>${pk.id}${pk.mir ? ' ' + t('mirrored') : ''}</span><span>${pk.mod === 'tight' ? t('mod.tight', { n: pk.def.par }) : t('mod.' + pk.mod)}</span>
+      <em>${d.best ? t('best', { e: d.best.ech, s: d.best.steps }) : t('play') + ' ▶'}</em></span></button>
+    <h3>${t('board')}</h3>${board}</div><div class="tcol">
     <h3>${t('streak')} <small>${t('streakN', { n: S.login.streak })}</small></h3>
     <div class="week">${LOGIN.map((r, i) => `<div class="day${i < idx || (i === idx && claimed) ? ' got' : ''}${i === idx ? ' now' : ''}"><small>${t('day', { n: i + 1 })}</small><span>${r}</span></div>`).join('')}</div>
     <p class="muted">${themeOpen('neon') ? '' : t('neonAt', { n: Math.min(7, S.maxStreak) })}</p>
@@ -302,7 +330,7 @@ function todayHTML() {
       <div class="qr"><span>${q.p}/${q.n} · ${t('sandN', { n: QR[q.tier] })}</span>
       ${q.got ? `<em>${t('got')}</em>` : q.done ? `<button class="pri" data-a="claim" data-i="${i}">${t('claim')}</button>` : d.rr > 0 ? `<button data-a="reroll" data-i="${i}">${t('reroll')}</button>` : ''}</div></div>`).join('')}
     ${d.chest ? `<div class="chest">${t('chestDone', { n: d.chest })}</div>` : got === 3 ? `<div class="chest ready"><button class="pri" data-a="chest">${t('chestOpen')}</button></div>` : `<div class="chest">${t('chestWait', { n: got })}</div>`}
-    <p class="muted" id="cd"></p>`;
+    </div></div><div class="plank"></div></section>`;
 }
 
 function settingsRender() {
@@ -314,12 +342,12 @@ function settingsRender() {
     const open = themeOpen(k), th = THEMES[k].css;
     const lock = k === 'paper' ? t('lockCh', { n: n1, m: ch1.length }) : k === 'neon' ? t('lockStreak', { n: Math.min(7, S.maxStreak) }) : '';
     return `<button class="thcard${S.theme === k ? ' on' : ''}" data-th="${k}" ${open ? '' : 'disabled'} style="--a:${th['--bg']};--b:${th['--acc']};--c:${th['--acc2']}">
-      <i class="sw"></i><b>${t('th.' + k)}</b><small>${open ? t(S.theme === k ? 'thUsing' : 'thUse') : lock}</small></button>`;
+      <i class="swatch"></i><b>${t('th.' + k)}</b><small>${open ? t(S.theme === k ? 'thUsing' : 'thUse') : lock}</small></button>`;
   }).join('');
   $('#soundBtn').setAttribute('aria-checked', S.sound ? 'true' : 'false');
 }
 
-$('#pane').addEventListener('click', e => {
+$('#front').addEventListener('click', e => {
   const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return;
   const a = b.dataset.a, d = S.daily, i = +b.dataset.i;
   sfx('ui');
@@ -341,15 +369,15 @@ $('#themes').addEventListener('click', e => {
 });
 $('#langSel').addEventListener('change', e => setLang(e.target.value));
 $('#soundBtn').addEventListener('click', () => { S.sound = !S.sound; sfx('ui'); mark(); settingsRender(); });
-$('#panelX').addEventListener('click', closeSheet);
-$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+$('#shelfX').addEventListener('click', () => { closeSheet(); sfx('ui'); });
+$('#bFlip').addEventListener('click', () => { sheet = sheet === 'back' ? 'front' : 'back'; sfx('ui'); renderSheet(); });
 for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => openSheet(b.dataset.open));
 
 function badges() {
   if (!S.daily) return;
   const d = S.daily, n = (S.login.claimed !== d.date ? 1 : 0) + d.q.filter(q => q.done && !q.got).length + (!d.done ? 1 : 0);
   const el = $('#bdg-today'); el.hidden = !n; el.textContent = n;
-  $('#sandN').textContent = S.sand;
+  for (const el of document.querySelectorAll('.sandN')) el.textContent = S.sand;
 }
 function updCD() {
   const el = $('#cd'); if (!el) return;
@@ -363,8 +391,9 @@ let hold = null;
 function press(a) { act(a); clearInterval(hold); hold = setInterval(() => act(a), 160); }
 const release = () => { clearInterval(hold); hold = null; };
 window.addEventListener('keydown', e => {
-  if (e.target.closest('input,select,textarea') || !$('#auth').hidden) return;
-  if (e.key === 'Escape') { if (!$('#sheet').hidden) closeSheet(); return; }
+  if (e.target.closest?.('input,select,textarea') || !$('#auth').hidden) return;
+  if (e.key === 'Escape') { if (!$('#shelf').hidden) closeSheet(); return; }
+  if (!$('#shelf').hidden) return;
   if (e.repeat) { if (KEYS[e.key]) e.preventDefault(); return; }
   if (KEYS[e.key]) { e.preventDefault(); press(KEYS[e.key]); }
   else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undo(); }
@@ -377,7 +406,7 @@ window.addEventListener('blur', release);
 // swipe on the room
 const stage = $('#stage');
 let sw = null;
-stage.addEventListener('pointerdown', e => { if (e.target.closest('button,.hud,.modal')) return; sw = { x: e.clientX, y: e.clientY }; });
+stage.addEventListener('pointerdown', e => { if (e.target.closest('button,.dock,.sticker,.modal')) return; sw = { x: e.clientX, y: e.clientY }; });
 stage.addEventListener('pointerup', e => {
   if (!sw) return;
   const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
@@ -393,7 +422,7 @@ $('#bRecord').addEventListener('click', () => record(false));
 $('#bRound').addEventListener('click', () => { if (P && !P.busy) { resetRound(); sfx('ui'); } });
 $('#bRestart').addEventListener('click', () => { restartLevel(); sfx('ui'); });
 $('#bHint').addEventListener('click', hint);
-$('#echoList').addEventListener('click', e => { if (e.target.id === 'bDrop') dropEcho(); });
+$('#tracks').addEventListener('click', e => { if (e.target.closest('#bDrop')) dropEcho(); });
 
 /* ---------- leaderboard hook ---------- */
 let boardRows = null; // null = not signed in, [] = empty
@@ -423,6 +452,6 @@ export const Game = {
   onChange(f) { changed = f; },
   onDaily(f) { dailyCb = f; },
   dailyBest: () => (S.daily && S.daily.best ? { date: S.daily.date, ...S.daily.best } : null),
-  setBoard(rows) { boardRows = rows; if (sheet === 'today') renderSheet(); },
+  setBoard(rows) { boardRows = rows; if (sheet === 'front') renderSheet(); },
   toast,
 };

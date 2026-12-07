@@ -273,6 +273,23 @@ const ms = {
 };
 
 const DICT = { 'zh-CN': zhCN, 'zh-TW': zhTW, en, ja, ko, ms };
+
+// VCR console and cassette shelf labels
+const DECK = {
+  'zh-CN': { menu: '弹出', kStop: '重来', kClear: '清空', kRec: '录制', kHint: '提示', close: '放回', shelfT: '录像带架', backT: '机器背面', toFront: '转回正面',
+    lcdR: '回合', lcdE: '影子', lcdP: '目标', lcdS: '步', erase: '抹掉这盘', trkYou: '你' },
+  'zh-TW': { menu: '退帶', kStop: '重來', kClear: '清空', kRec: '錄製', kHint: '提示', close: '放回', shelfT: '錄影帶架', backT: '機器背面', toFront: '轉回正面',
+    lcdR: '回合', lcdE: '影子', lcdP: '目標', lcdS: '步', erase: '抹掉這捲', trkYou: '你' },
+  en: { menu: 'Eject', kStop: 'Stop', kClear: 'Wipe', kRec: 'Rec', kHint: 'Hint', close: 'Back', shelfT: 'Tape shelf', backT: 'Rear panel', toFront: 'Front',
+    lcdR: 'RND', lcdE: 'ECHO', lcdP: 'PAR', lcdS: 'STEP', erase: 'Erase this tape', trkYou: 'YOU' },
+  ja: { menu: '取出', kStop: '停止', kClear: '消去', kRec: '録画', kHint: 'ヒント', close: '戻す', shelfT: 'テープ棚', backT: '本体の裏', toFront: '表に戻す',
+    lcdR: '回', lcdE: '影', lcdP: '目標', lcdS: '歩', erase: 'このテープを消す', trkYou: '私' },
+  ko: { menu: '꺼내기', kStop: '정지', kClear: '지우기', kRec: '녹화', kHint: '힌트', close: '돌아가기', shelfT: '테이프 선반', backT: '기계 뒷면', toFront: '앞면으로',
+    lcdR: '라운드', lcdE: '그림자', lcdP: '목표', lcdS: '걸음', erase: '이 테이프 지우기', trkYou: '나' },
+  ms: { menu: 'Rak', kStop: 'Henti', kClear: 'Padam', kRec: 'Rakam', kHint: 'Petunjuk', close: 'Kembali', shelfT: 'Rak pita', backT: 'Panel belakang', toFront: 'Depan',
+    lcdR: 'PUS', lcdE: 'BAY', lcdP: 'SASAR', lcdS: 'LKH', erase: 'Padam pita ini', trkYou: 'AKU' },
+};
+for (const id in DECK) Object.assign(DICT[id], DECK[id]);
 const KEY = 'yesterday-lang';
 
 function detect() {

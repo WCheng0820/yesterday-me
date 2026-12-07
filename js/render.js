@@ -162,14 +162,23 @@ export class Renderer {
     this.fx.push({ t: 0, max: 0.9, kind });
   }
 
+  // pixels covered by the label at the top and the deck at the bottom; the room is fitted between them
+  setInset(top, bottom) {
+    if (this.inset && Math.abs(this.inset.top - top) < 2 && Math.abs(this.inset.bottom - bottom) < 2) return;
+    this.inset = { top, bottom }; this.resize();
+  }
+
   resize() {
     if (!this.L) return;
-    const w = this.host.clientWidth, h = this.host.clientHeight, a = w / Math.max(1, h), L = this.L;
+    const w = this.host.clientWidth, h = Math.max(1, this.host.clientHeight), L = this.L;
+    const { top = 0, bottom = 0 } = this.inset || {};
+    const avail = Math.max(h * 0.35, h - top - bottom), a = w / avail;
     const cx = (L.w - 1) / 2, cz = (L.h - 1) / 2;
-    // fit the room with room for the HUD above and the controls below
-    const halfH = Math.max((L.h + 1.2) * 0.62, (L.w + 1) / 2 / a * 0.98) + 0.6;
+    const fit = Math.max((L.h + 1.6) * 0.37, (L.w + 0.6) / 2 / a) + 0.15; // half-height of the free band, in world units
+    const halfH = fit * h / avail, perPx = 2 * halfH / h;
+    const shift = (top - bottom) / 2 * perPx * (avail === h - top - bottom ? 1 : 0);
     this.view = { cx, cz, half: halfH };
-    this.cam.left = -halfH * a; this.cam.right = halfH * a; this.cam.top = halfH; this.cam.bottom = -halfH;
+    this.cam.left = -halfH * w / h; this.cam.right = halfH * w / h; this.cam.top = halfH + shift; this.cam.bottom = -halfH + shift;
     this.cam.position.set(cx, 18, cz + 12); this.cam.lookAt(cx, 0, cz + 0.4);
     this.cam.updateProjectionMatrix();
     this.r.setSize(w, h, false);

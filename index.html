@@ -9,79 +9,88 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='24' cy='22' r='9' fill='%236fa8ff' opacity='.55'/%3E%3Crect x='15' y='30' width='18' height='22' rx='9' fill='%236fa8ff' opacity='.55'/%3E%3Ccircle cx='40' cy='22' r='9' fill='%23ffc93c'/%3E%3Crect x='31' y='30' width='18' height='22' rx='9' fill='%23ffc93c'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=LXGW+WenKai+TC&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;700&family=Orbitron:wght@700&family=ZCOOL+KuaiLe&family=ZCOOL+QingKe+HuangYou&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=LXGW+WenKai+TC&family=Ma+Shan+Zheng&family=Noto+Sans+SC:wght@400;700&family=Orbitron:wght@700&family=Share+Tech+Mono&family=ZCOOL+KuaiLe&family=ZCOOL+QingKe+HuangYou&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
 </head>
 <body>
 <div id="stage" class="stage">
-  <div class="hud tl">
-    <h1 class="logo" data-i18n="title">昨日的我</h1>
-    <div class="lvname" id="lvName"></div>
-    <div class="chips">
-      <span class="chip" id="roundC"></span>
-      <span class="chip" id="echoC"></span>
-      <span class="chip" id="parC"></span>
-      <span class="chip steps"><span id="stepT"></span><i class="bar"><i id="stepBar"></i></i></span>
-    </div>
-  </div>
+  <!-- cassette label sticker: which tape is in the machine -->
+  <header class="sticker" id="sticker">
+    <i class="sk-reel" aria-hidden="true"></i>
+    <div><h1 class="logo" data-i18n="title">昨日的我</h1><div class="lvname" id="lvName"></div></div>
+  </header>
 
-  <nav class="hud tr" aria-label="menu">
-    <span class="chip sand" title="sand"><i class="hg" aria-hidden="true"></i><b id="sandN">0</b></span>
-    <button type="button" class="ib" data-open="levels">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-      <span class="lab" data-i18n="tab.levels"></span></button>
-    <button type="button" class="ib" data-open="today">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 11l2 2 4-4M9 17h6"/></svg>
-      <span class="lab" data-i18n="tab.today"></span><span class="badge" id="bdg-today" hidden></span></button>
-    <button type="button" class="ib" data-open="settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>
-      <span class="lab" data-i18n="settings"></span></button>
-  </nav>
-
-  <div id="tip" class="tip" hidden></div>
   <div id="banner" class="banner" hidden><b></b><span></span></div>
 
-  <div class="hud bottom">
-    <div class="echolist" id="echoList"></div>
-    <div class="acts">
-      <button type="button" id="bUndo" data-i18n="undo"></button>
-      <button type="button" id="bRecord" class="pri" data-i18n="record"></button>
-      <button type="button" id="bRound" data-i18n="retryRound"></button>
-      <button type="button" id="bRestart" data-i18n="restart"></button>
-      <button type="button" id="bHint" class="gold"></button>
+  <div class="dock" id="dock">
+    <div id="tip" class="tip" hidden></div>
+    <div class="dpad" aria-label="move">
+      <button type="button" data-dir="U" class="u" aria-label="up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button type="button" data-dir="L" class="l" aria-label="left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button type="button" data-dir="W" class="w" data-i18n="wait"></button>
+      <button type="button" data-dir="R" class="r" aria-label="right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button type="button" data-dir="D" class="d" aria-label="down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
     </div>
-  </div>
 
-  <div class="dpad" aria-label="move">
-    <button type="button" data-dir="U" class="u" aria-label="up"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
-    <button type="button" data-dir="L" class="l" aria-label="left"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <button type="button" data-dir="W" class="w" data-i18n="wait"></button>
-    <button type="button" data-dir="R" class="r" aria-label="right"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
-    <button type="button" data-dir="D" class="d" aria-label="down"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    <section class="deck" aria-label="deck">
+      <div class="deck-top">
+        <div class="lcd" id="lcd" aria-live="polite"></div>
+        <span class="sandchip" title="sand"><i class="hg" aria-hidden="true"></i><b class="sandN">0</b></span>
+      </div>
+      <div class="window"><div class="tracks" id="tracks"></div></div>
+      <div class="keys">
+        <button type="button" class="key" id="bMenu" data-open="levels">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14h14L12 5z" class="fill"/><path d="M5 18h14"/></svg>
+          <span data-i18n="menu"></span><span class="badge" id="bdg-today" hidden></span></button>
+        <button type="button" class="key" id="bUndo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-7 6 7 6zM20 6l-7 6 7 6z" class="fill"/></svg>
+          <span data-i18n="undo"></span></button>
+        <button type="button" class="key" id="bRound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" class="fill"/></svg>
+          <span data-i18n="kStop"></span></button>
+        <button type="button" class="key" id="bRestart">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6v12"/><path d="M19 6l-11 6 11 6z" class="fill"/></svg>
+          <span data-i18n="kClear"></span></button>
+        <button type="button" class="key rec" id="bRecord">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5" class="fill"/></svg>
+          <span data-i18n="kRec"></span></button>
+        <button type="button" class="key" id="bHint">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4M12 16.8v.2"/></svg>
+          <span id="hintL"></span></button>
+      </div>
+    </section>
   </div>
 
   <div id="modal" class="modal" hidden></div>
 </div>
 
-<div id="sheet" class="sheet-wrap" hidden>
-  <section class="panel" role="dialog" aria-modal="true" aria-labelledby="panelT">
-    <header class="ph"><h2 id="panelT"></h2>
-      <button type="button" class="x" id="panelX" aria-label="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
-    <div id="pane" class="pane"></div>
-    <div id="settings" class="pane" hidden>
-      <h3 data-i18n="theme"></h3>
-      <div id="themes" class="themes"></div>
-      <h3 data-i18n="lang"></h3>
-      <select id="langSel" class="field"></select>
-      <h3 data-i18n="account"></h3>
-      <div class="acct"><span id="acctTxt"></span><button id="acctBtn" type="button" class="pri"></button></div>
-      <h3 data-i18n="sound"></h3>
-      <div class="tgl"><span id="soundL" data-i18n="sound"></span><button type="button" class="sw" id="soundBtn" role="switch" aria-labelledby="soundL"><i></i></button></div>
-      <h3 data-i18n="controls"></h3>
-      <ul class="how"><li data-i18n="ctl1"></li><li data-i18n="ctl2"></li><li data-i18n="ctl3"></li><li data-i18n="ctl4"></li></ul>
+<!-- the cassette shelf: front = tapes + today, back = the machine's rear panel (settings) -->
+<div id="shelf" class="shelf" hidden role="dialog" aria-modal="true" aria-labelledby="shelfT">
+  <header class="sh-head">
+    <h2 id="shelfT"></h2>
+    <span class="sandchip"><i class="hg" aria-hidden="true"></i><b class="sandN">0</b></span>
+    <button type="button" class="key flip" id="bFlip">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>
+      <span id="flipL"></span></button>
+    <button type="button" class="key" id="shelfX">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14h14L12 5z" class="fill"/><path d="M5 18h14"/></svg>
+      <span data-i18n="close"></span></button>
+  </header>
+  <div id="front" class="sh-body"></div>
+  <div id="back" class="sh-body back" hidden>
+    <div class="rear">
+      <i class="screw a"></i><i class="screw b"></i><i class="screw c"></i><i class="screw d"></i>
+      <section class="port"><h3><i class="jack"></i><span data-i18n="theme"></span></h3><div id="themes" class="themes"></div></section>
+      <section class="port"><h3><i class="jack"></i><span data-i18n="lang"></span></h3><select id="langSel" class="field"></select></section>
+      <section class="port"><h3><i class="jack"></i><span data-i18n="account"></span></h3>
+        <div class="acct"><span id="acctTxt"></span><button id="acctBtn" type="button" class="pri"></button></div></section>
+      <section class="port"><h3><i class="jack"></i><span id="soundL" data-i18n="sound"></span></h3>
+        <button type="button" class="sw" id="soundBtn" role="switch" aria-labelledby="soundL"><i></i></button></section>
+      <section class="port wide"><h3><i class="jack"></i><span data-i18n="controls"></span></h3>
+        <ul class="how"><li data-i18n="ctl1"></li><li data-i18n="ctl2"></li><li data-i18n="ctl3"></li><li data-i18n="ctl4"></li></ul></section>
     </div>
-  </section>
+  </div>
 </div>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
