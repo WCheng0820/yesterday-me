@@ -278,9 +278,9 @@ function win(st) {
     <div class="stars">${[1, 2, 3].map(i => star(i <= stars)).join('')}</div>
     <ul class="res">${P.daily ? `<li>${t('echoUsed', { n: ech, m: P.def.par })}</li>` : `<li>${t(fast ? 'stepOk' : 'stepMiss', { n: steps, m: P.def.goal })}</li>`}<li>${t(st.gem ? 'gemGot' : 'gemMiss')}</li>
     ${gain ? `<li class="gain">${t('sandN', { n: '+' + gain })}</li>` : ''}${rank ? `<li>${rank}</li>` : ''}</ul>
-    <div class="row">${P.daily ? '' : nextId ? `<button class="pri" data-m="next">${t('next')}</button>` : `<p>${t('allDone')}</p>`}
-    <button data-m="retry">${t('retry')}</button><button data-m="${P.daily ? 'today' : 'levels'}">${t(P.daily ? 'tab.today' : 'toLevels')}</button></div></div>`;
-  m.hidden = false; m.querySelector('button')?.focus({ preventScroll: true });
+    <div class="row"><button data-m="${P.daily ? 'today' : 'levels'}">${t(P.daily ? 'tab.today' : 'toLevels')}</button><button data-m="retry">${t('retry')}</button>
+    ${P.daily ? '' : nextId ? `<button class="pri" data-m="next">${t('next')}</button>` : `<p>${t('allDone')}</p>`}</div></div>`;
+  m.hidden = false; (m.querySelector('[data-m="next"]') || m.querySelector('[data-m="retry"]'))?.focus({ preventScroll: true }); // Enter goes on to the next room
   m.onclick = e => {
     const b = e.target.closest('button[data-m]'); if (!b) return;
     m.hidden = true; P.busy = false;
