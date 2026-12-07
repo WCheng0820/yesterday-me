@@ -1,0 +1,10 @@
+{
+  "name": "yesterday-me",
+  "private": true,
+  "type": "module",
+  "description": "Yesterday Me: a time-loop puzzle game where your past selves replay your moves.",
+  "scripts": {
+    "test": "node tests/levels.test.mjs",
+    "start": "npx serve ."
+  }
+}

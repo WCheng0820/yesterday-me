@@ -1,0 +1,225 @@
+// Three.js view of a room. It only draws states the simulation hands it; it never decides anything.
+import * as THREE from 'three';
+
+const lerp = (a, b, k) => a + (b - a) * k;
+
+export class Renderer {
+  constructor(host) {
+    this.host = host;
+    this.r = new THREE.WebGLRenderer({ antialias: true });
+    this.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.r.shadowMap.type = THREE.PCFSoftShadowMap;
+    host.prepend(this.r.domElement);
+    this.cam = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 200);
+    this.clock = new THREE.Clock();
+    this.shake = 0; this.fx = [];
+    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host);
+    const loop = () => { this.frame(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+
+  setTheme(th) { this.th = th; if (this.L) this.build(); }
+  load(L) { this.L = L; this.build(); }
+
+  dispose() {
+    if (!this.scene) return;
+    this.scene.traverse(o => { o.geometry?.dispose(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach(x => { x.map?.dispose(); x.dispose(); }); });
+  }
+
+  build() {
+    const th = this.th, L = this.L;
+    this.dispose();
+    const sc = this.scene = new THREE.Scene();
+    sc.background = new THREE.Color(th.bg);
+    if (th.fog) sc.fog = new THREE.Fog(th.bg, 26, 46);
+    this.r.shadowMap.enabled = th.shadow;
+    sc.add(new THREE.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2]));
+    const sun = new THREE.DirectionalLight(0xffffff, th.sun);
+    sun.position.set(L.w * 0.3 - 3, 16, L.h * 0.5 + 6); sun.target.position.set(L.w / 2, 0, L.h / 2);
+    sun.castShadow = th.shadow; sun.shadow.mapSize.set(2048, 2048);
+    const s = Math.max(L.w, L.h);
+    Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 60 });
+    sc.add(sun, sun.target);
+
+    let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    const wob = () => (th.wobble ? (rnd() - 0.5) * 0.06 : 0);
+    const add = (geo, mat, x, y, z, edge = true, parent = sc) => {
+      const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+      m.castShadow = m.receiveShadow = th.shadow;
+      if (th.wobble) m.rotation.y = wob();
+      if (th.edges && edge) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({ color: th.edges, transparent: true, opacity: th.wobble ? 0.5 : 0.9 })));
+      parent.add(m); return m;
+    };
+    const glow = th.glowAll;
+    this.doors = []; this.plates = []; this.lasers = []; this.pits = {};
+    for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
+      const t = L.tile[y][x];
+      if (t === '#') {
+        // only draw walls that touch the room, so the edge reads as a clean border
+        let near = false;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const r = L.tile[y + dy]; if (r && r[x + dx] && r[x + dx] !== '#') near = true; }
+        if (!near) continue;
+        add(new THREE.BoxGeometry(0.98, 0.8, 0.98), th.mat(th.wall), x, 0.4, y);
+        add(new THREE.BoxGeometry(0.98, 0.08, 0.98), th.mat(th.wallTop, { glow }), x, 0.84, y, false);
+        continue;
+      }
+      if (t === '_') {
+        add(new THREE.BoxGeometry(0.98, 0.1, 0.98), th.mat(th.pit), x, -0.55, y, false);
+        const lid = add(new THREE.BoxGeometry(0.9, 0.2, 0.9), th.mat(th.crate), x, -0.1, y);
+        lid.visible = false; this.pits[x + ',' + y] = lid;
+        continue;
+      }
+      add(new THREE.BoxGeometry(0.98, 0.2, 0.98), th.mat((x + y) % 2 ? th.floorA : th.floorB), x, -0.1 + wob() * 0.3, y, !!glow);
+      if (t >= 'a' && t <= 'd') this.plates.push({ k: t, m: add(new THREE.CylinderGeometry(0.36, 0.38, 0.08, 28), th.mat(th.plate, { glow: true, ei: 0.25 }), x, 0.04, y), x, y });
+      if (t >= 'A' && t <= 'D') this.doors.push({ k: t.toLowerCase(), m: add(new THREE.BoxGeometry(0.9, 0.74, 0.9), th.mat(th.door, { glow: !!glow, transparent: true, opacity: 0.9 }), x, 0.37, y) });
+      if (t === 'L') {
+        const las = L.lasers.find(l => l.x === x && l.y === y);
+        add(new THREE.BoxGeometry(0.9, 0.6, 0.9), th.mat(th.wall), x, 0.3, y);
+        const nz = add(new THREE.CylinderGeometry(0.12, 0.16, 0.3, 14), th.mat(th.beam, { glow: true, ei: 1 }), x + las.d[0] * 0.5, 0.36, y + las.d[1] * 0.5, false);
+        nz.rotation.set(las.d[1] ? Math.PI / 2 : 0, 0, las.d[0] ? Math.PI / 2 : 0);
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: th.beam, transparent: true, opacity: 0.85 }));
+        beam.position.y = 0.36; sc.add(beam);
+        this.lasers.push({ las, beam });
+      }
+    }
+    const ex = add(new THREE.TorusGeometry(0.32, 0.08, 12, 32), th.mat(th.exit, { glow: true, ei: 0.8 }), L.exit[0], 0.08, L.exit[1], false);
+    ex.rotation.x = -Math.PI / 2; this.exit = ex;
+    this.gem = L.gem ? add(new THREE.OctahedronGeometry(0.22), th.mat(th.gem, { glow: true, ei: 0.7 }), L.gem[0], 0.45, L.gem[1]) : null;
+    this.boxes = L.boxes.map(([x, y]) => add(new THREE.BoxGeometry(0.74, 0.74, 0.74), th.mat(th.crate), x, 0.37, y));
+    this.actors = []; this.dots = null; this.marks = [];
+    this.resize();
+  }
+
+  person(color, ghost) {
+    const th = this.th, g = new THREE.Group();
+    const m = th.mat(color, ghost ? { transparent: true, opacity: th.ghostOp, depthWrite: false, glow: !!th.glowAll, ei: 0.5 } : { glow: !!th.glowAll, ei: 0.25 });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.32, 6, 16), m); body.position.y = 0.42;
+    const eyes = new THREE.MeshBasicMaterial({ color: 0x1c1d21, transparent: ghost, opacity: ghost ? 0.7 : 1 });
+    for (const sx of [-0.09, 0.09]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), eyes); e.position.set(sx, 0.62, 0.2); g.add(e); }
+    body.castShadow = th.shadow && !ghost; g.add(body);
+    if (ghost && (th.edges || th.dashed)) {
+      const lm = th.dashed ? new THREE.LineDashedMaterial({ color: th.edges, dashSize: 0.05, gapSize: 0.04 }) : new THREE.LineBasicMaterial({ color });
+      const l = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry, 25), lm); l.computeLineDistances(); body.add(l);
+    }
+    g.userData.mat = m;
+    this.scene.add(g); return g;
+  }
+
+  // echoes are drawn in their own colours, the newest actor (you) solid
+  setActors(n) {
+    for (const a of this.actors) this.scene.remove(a);
+    this.actors = [];
+    for (let i = 0; i < n; i++) this.actors.push(this.person(i === n - 1 ? this.th.me : this.th.echoes[i % 4], i !== n - 1));
+  }
+
+  setState(st, snap = false) {
+    this.st = st;
+    st.actors.forEach((a, i) => {
+      const g = this.actors[i]; if (!g) return;
+      const tx = a.x, tz = a.y;
+      if (snap) g.position.set(tx, 0, tz);
+      const dx = tx - g.userData.tx, dz = tz - g.userData.tz;
+      if (dx || dz) g.rotation.y = Math.atan2(dx, dz);
+      Object.assign(g.userData, { tx, tz, alive: a.alive, fell: a.fell });
+      if (a.blocked && !snap) this.mark(g);
+      if (snap) { g.visible = true; g.scale.setScalar(1); }
+    });
+    st.boxes.forEach((b, i) => {
+      const m = this.boxes[i]; if (!m) return;
+      m.userData.tx = b.x; m.userData.tz = b.y; m.userData.gone = b.gone;
+      if (snap) { m.position.set(b.x, 0.37, b.y); m.visible = !b.gone; }
+    });
+    for (const k in this.pits) this.pits[k].visible = st.filled.includes(k);
+    if (this.gem) this.gem.visible = !st.gem;
+  }
+
+  mark(g) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.beginPath(); x.arc(32, 32, 28, 0, 7); x.fill();
+    x.fillStyle = '#e8344e'; x.font = 'bold 44px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('!', 32, 35);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+    sp.scale.setScalar(0.45); sp.position.set(0, 1.15, 0); g.add(sp);
+    this.fx.push({ t: 0, max: 0.8, done: () => { g.remove(sp); sp.material.map.dispose(); sp.material.dispose(); } });
+  }
+
+  // faint dots showing where each echo will walk if you stand still; gold dots for a hint
+  setPaths(paths, hint) {
+    if (this.dots) { this.scene.remove(this.dots); this.dots.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); }
+    const grp = this.dots = new THREE.Group();
+    const geo = new THREE.CircleGeometry(0.08, 12); geo.rotateX(-Math.PI / 2);
+    const draw = (pts, color, op) => {
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false });
+      pts.forEach(([x, y], j) => { if (j && pts[j - 1][0] === x && pts[j - 1][1] === y) return; const d = new THREE.Mesh(geo, mat); d.position.set(x, 0.02, y); grp.add(d); });
+    };
+    paths.forEach((p, i) => draw(p, this.th.echoes[i % 4], 0.55));
+    if (hint) draw(hint, 0xffc400, 0.95);
+    this.scene.add(grp);
+  }
+
+  burst(kind) {
+    if (kind === 'paradox' || kind === 'death') this.shake = 0.35;
+    this.fx.push({ t: 0, max: 0.9, kind });
+  }
+
+  resize() {
+    if (!this.L) return;
+    const w = this.host.clientWidth, h = this.host.clientHeight, a = w / Math.max(1, h), L = this.L;
+    const cx = (L.w - 1) / 2, cz = (L.h - 1) / 2;
+    // fit the room with room for the HUD above and the controls below
+    const halfH = Math.max((L.h + 1.2) * 0.62, (L.w + 1) / 2 / a * 0.98) + 0.6;
+    this.view = { cx, cz, half: halfH };
+    this.cam.left = -halfH * a; this.cam.right = halfH * a; this.cam.top = halfH; this.cam.bottom = -halfH;
+    this.cam.position.set(cx, 18, cz + 12); this.cam.lookAt(cx, 0, cz + 0.4);
+    this.cam.updateProjectionMatrix();
+    this.r.setSize(w, h, false);
+  }
+
+  frame() {
+    const dt = Math.min(0.05, this.clock.getDelta()), t = this.clock.elapsedTime;
+    if (!this.scene) return;
+    const k = 1 - Math.exp(-dt * 16), st = this.st;
+    for (const g of this.actors) {
+      const u = g.userData; if (u.tx == null) continue;
+      const moving = Math.abs(g.position.x - u.tx) + Math.abs(g.position.z - u.tz) > 0.02;
+      g.position.x = lerp(g.position.x, u.tx, k); g.position.z = lerp(g.position.z, u.tz, k);
+      const target = u.alive ? (moving ? Math.abs(Math.sin(t * 18)) * 0.08 : 0) : u.fell ? -1.2 : 0;
+      g.position.y = lerp(g.position.y, target, u.alive ? 0.5 : k * 0.5);
+      if (!u.alive) { g.scale.setScalar(Math.max(0.01, g.scale.x - dt * 1.2)); if (g.scale.x < 0.05) g.visible = false; }
+    }
+    for (const m of this.boxes) {
+      const u = m.userData; if (u.tx == null) continue;
+      m.position.x = lerp(m.position.x, u.tx, k); m.position.z = lerp(m.position.z, u.tz, k);
+      if (u.gone) { m.position.y = lerp(m.position.y, -0.2, k); if (Math.abs(m.position.y + 0.2) < 0.05) m.visible = false; }
+    }
+    if (st) {
+      for (const d of this.doors) {
+        const open = st.open[d.k];
+        d.m.position.y = lerp(d.m.position.y, open ? -0.3 : 0.37, k); d.m.scale.y = lerp(d.m.scale.y, open ? 0.12 : 1, k);
+      }
+      for (const p of this.plates) {
+        const on = st.actors.some(a => a.alive && a.x === p.x && a.y === p.y) || st.boxes.some(b => !b.gone && b.x === p.x && b.y === p.y);
+        p.m.position.y = lerp(p.m.position.y, on ? 0.0 : 0.04, k);
+        if (p.m.material.emissiveIntensity != null) p.m.material.emissiveIntensity = lerp(p.m.material.emissiveIntensity, on ? 1.1 : 0.2, k);
+      }
+      st.beams.forEach((b, i) => {
+        const l = this.lasers[i]; if (!l) return;
+        const n = b.cells.length; l.beam.visible = n > 0;
+        if (!n) return;
+        const [ex, ey] = b.cells[n - 1], [fx, fy] = b.from, len = Math.abs(ex - fx) + Math.abs(ey - fy);
+        l.beam.scale.x = len; l.beam.position.x = (ex + fx) / 2; l.beam.position.z = (ey + fy) / 2;
+        l.beam.rotation.y = fy !== ey ? Math.PI / 2 : 0;
+        l.beam.material.opacity = 0.7 + Math.sin(t * 20) * 0.15;
+      });
+    }
+    if (this.gem) { this.gem.rotation.y += dt * 1.6; this.gem.position.y = 0.45 + Math.sin(t * 2.4) * 0.06; }
+    if (this.exit) this.exit.rotation.z += dt * 0.8;
+    this.fx = this.fx.filter(f => { f.t += dt; if (f.t >= f.max) { f.done?.(); return false; } return true; });
+    const v = this.view; this.shake = Math.max(0, this.shake - dt);
+    if (v) {
+      const s = this.shake * 0.4;
+      this.cam.position.set(v.cx + (Math.random() - 0.5) * s, 18, v.cz + 12 + (Math.random() - 0.5) * s);
+    }
+    this.r.render(this.scene, this.cam);
+  }
+}
