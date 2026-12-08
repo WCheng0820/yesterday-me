@@ -5,6 +5,8 @@
 //   #  wall            .  floor          @  start (every version of you starts here)
 //   %  exit            *  gem            o  box (push it; it holds plates and blocks lasers)
 //   _  pit (you fall in; a box pushed in fills it)
+//   1-4  toggle switch: whoever (or whatever box) steps onto it flips door group a-d open/closed
+//   =  crumbling floor: once someone or a box has stood on it, it falls in as soon as it is empty again
 //   ~  rewind tile: an echo that steps onto it starts playing its tape backwards (each key reversed),
 //      walking its moves back; stepping onto another one flips it forward again. Only echoes are affected.
 //   a-d  plate         A-D  door, open while every plate of its letter is held (by anyone or a box)
@@ -15,6 +17,8 @@
 //   observe: true  an echo you can see (same row or column, nothing solid or boxed in between, not on your
 //                  own cell) is paused for that tick: its tape doesn't advance, so everything after it runs a
 //                  tick later. Only the live you looks; echoes don't watch each other.
+//   rule: 'all'   you only win when every echo is standing on the exit with you
+//   rule: 'gem'   you only win once the gem has been picked up
 //   wary: true     the reverse: each echo looks straight ahead (the way it last tried to move) until a wall,
 //                  closed door or box. If the live you is in that line at the end of a tick, yesterday's you has
 //                  seen today's you: a paradox. Bumping into a wall is how an echo turns without moving.
@@ -25,7 +29,8 @@ export const MAX_ECHOES = 4;
 
 export function parse(level) {
   const rows = level.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
-  const L = { w, h, tile: [], start: null, exit: null, boxes: [], plates: {}, doors: {}, lasers: [], pits: [], gem: null, steps: level.steps, observe: !!level.observe, wary: !!level.wary };
+  const L = { w, h, tile: [], start: null, exit: null, boxes: [], plates: {}, doors: {}, lasers: [], pits: [], gem: null, steps: level.steps, observe: !!level.observe, wary: !!level.wary,
+    toggles: {}, crumble: [], rule: level.rule || null };
   for (let y = 0; y < h; y++) {
     L.tile.push([]);
     for (let x = 0; x < w; x++) {
@@ -38,6 +43,8 @@ export function parse(level) {
       else if (ch === 'o') L.boxes.push([x, y]);
       else if (ch === '_') { L.pits.push([x, y]); t = '_'; }
       else if (ch === '~') t = '~';
+      else if (ch >= '1' && ch <= '4') { const k = 'abcd'[ch - 1]; (L.toggles[k] ||= []).push([x, y]); t = ch; }
+      else if (ch === '=') { L.crumble.push([x, y]); t = '='; }
       else if (ch >= 'a' && ch <= 'd') { (L.plates[ch] ||= []).push([x, y]); t = ch; }
       else if (ch >= 'A' && ch <= 'D') { (L.doors[ch.toLowerCase()] ||= []).push([x, y]); t = ch; }
       else if (EMIT[ch]) { L.lasers.push({ x, y, d: EMIT[ch], ch }); t = 'L'; }
@@ -61,6 +68,9 @@ export function init(L, nActors) {
     ptr: Array(nActors - 1).fill(0), frozen: Array(nActors - 1).fill(false), played: Array(nActors - 1).fill(-1),
     rev: Array(nActors - 1).fill(false), // playing backwards since a rewind tile
     sight: [], // wary rooms: the cells each echo is looking at
+    tog: {},    // toggle-switch state per door group
+    worn: [],   // crumbling cells someone has stood on
+    broken: [], // crumbling cells that have fallen in
   };
   st.open = doorsOpen(L, st, {});
   st.beams = beams(L, st);
@@ -76,12 +86,18 @@ function clone(st) {
     filled: st.filled.slice(), open: { ...st.open },
     ptr: st.ptr.slice(), frozen: st.frozen.map(() => false), played: st.played.map(() => -1),
     rev: st.rev.slice(), sight: [],
+    tog: { ...st.tog }, worn: st.worn.slice(), broken: st.broken.slice(),
   };
 }
 
 function boxAt(st, x, y) { return st.boxes.find(b => !b.gone && b.x === x && b.y === y); }
 function actorAt(st, x, y) { return st.actors.some(a => a.alive && a.x === x && a.y === y); }
 function doorClosed(L, st, x, y) { const t = tileAt(L, x, y); return t >= 'A' && t <= 'D' && !st.open[t.toLowerCase()]; }
+// an open hole: a pit, or crumbled floor, that no box has filled
+function hole(L, st, x, y) {
+  const k = key(x, y);
+  return (tileAt(L, x, y) === '_' || st.broken.includes(k)) && !st.filled.includes(k);
+}
 function solid(L, st, x, y) { const t = tileAt(L, x, y); return t === '#' || t === 'L' || doorClosed(L, st, x, y); }
 
 function doorsOpen(L, st, prev) {
@@ -90,7 +106,7 @@ function doorsOpen(L, st, prev) {
     const held = (L.plates[k] || []).every(([x, y]) => actorAt(st, x, y) || boxAt(st, x, y));
     // a door can't shut on someone or something standing in it
     const jammed = prev[k] && L.doors[k].some(([x, y]) => actorAt(st, x, y) || boxAt(st, x, y));
-    o[k] = (L.plates[k] || []).length > 0 && held || !!jammed;
+    o[k] = (L.plates[k] || []).length > 0 && held || !!st.tog[k] || !!jammed;
   }
   return o;
 }
@@ -132,13 +148,27 @@ export function step(L, prev, actions) {
     if (b) {
       const bx = tx + dx, by = ty + dy;
       if (solid(L, st, bx, by) || boxAt(st, bx, by) || actorAt(st, bx, by)) { a.blocked = true; return; }
-      if (tileAt(L, bx, by) === '_' && !st.filled.includes(key(bx, by))) { b.gone = true; b.x = bx; b.y = by; st.filled.push(key(bx, by)); }
+      if (hole(L, st, bx, by)) { b.gone = true; b.x = bx; b.y = by; st.filled.push(key(bx, by)); }
       else { b.x = bx; b.y = by; }
       st.pushes++;
     }
     a.x = tx; a.y = ty;
-    if (tileAt(L, tx, ty) === '_' && !st.filled.includes(key(tx, ty))) { a.alive = false; a.fell = true; st.dead ||= { who: i, why: 'pit' }; }
+    if (hole(L, st, tx, ty)) { a.alive = false; a.fell = true; st.dead ||= { who: i, why: 'pit' }; }
   });
+  // toggle switches flip when someone or a box arrives on them
+  const flip = (x, y) => { const t = tileAt(L, x, y); if (t >= '1' && t <= '4') { const k = 'abcd'[t - 1]; st.tog[k] = !st.tog[k]; } };
+  st.actors.forEach((a, i) => { const b = prev.actors[i]; if (a.alive && (a.x !== b.x || a.y !== b.y)) flip(a.x, a.y); });
+  st.boxes.forEach((b, i) => { const p = prev.boxes[i]; if (!b.gone && (b.x !== p.x || b.y !== p.y)) flip(b.x, b.y); });
+  // crumbling floor: remember who stood where, and drop every worn cell that is empty now
+  if (L.crumble.length) {
+    const on = (x, y) => st.actors.some(a => a.alive && a.x === x && a.y === y) || boxAt(st, x, y);
+    for (const [x, y] of L.crumble) {
+      const k = key(x, y);
+      if (st.broken.includes(k)) continue;
+      if (on(x, y)) { if (!st.worn.includes(k)) st.worn.push(k); }
+      else if (st.worn.includes(k)) st.broken.push(k);
+    }
+  }
   st.open = doorsOpen(L, st, prev.open);
   st.beams = beams(L, st);
   kill(L, st);
@@ -151,7 +181,9 @@ export function step(L, prev, actions) {
   }
   if (L.gem && st.actors.some(a => a.alive && a.x === L.gem[0] && a.y === L.gem[1])) st.gem = true;
   const me = st.actors[st.actors.length - 1];
-  st.win = !st.dead && me.alive && me.x === L.exit[0] && me.y === L.exit[1];
+  st.win = !st.dead && me.alive && me.x === L.exit[0] && me.y === L.exit[1]
+    && (L.rule !== 'gem' || st.gem)
+    && (L.rule !== 'all' || st.actors.every(a => a.alive && a.x === L.exit[0] && a.y === L.exit[1]));
   return st;
 }
 

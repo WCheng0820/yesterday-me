@@ -292,8 +292,8 @@ body.coaching .tip{display:none}
 .pg-lock span{font-size:40px}
 .bk-foot{display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:2px solid currentColor}
 .bk-foot>button{min-width:48px;background:transparent;color:inherit;box-shadow:none}
-.bk-dots{flex:1;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
-.dot{min-height:30px;min-width:30px;padding:0;font:12px var(--mono);border-radius:50%;background:transparent;color:inherit;box-shadow:none;border-color:currentColor;opacity:.5}
+.bk-dots{flex:1;display:flex;flex-wrap:wrap;justify-content:center;gap:3px}
+.dot{min-height:26px;min-width:26px;padding:0;font:11px var(--mono);border-radius:50%;background:transparent;color:inherit;box-shadow:none;border-color:currentColor;opacity:.5}
 .dot.on{opacity:1;background:var(--acc2);color:#1c1d21;border-color:var(--acc2)}
 /* demo tape: the room in 3D, framed like a CRT playing a cassette */
 .pg-fig.vcr{padding:8px;gap:6px;align-items:stretch;background:#24252b;border:none;border-radius:10px;color:#e8ecff;box-shadow:inset 0 0 0 2px #3a3c46}

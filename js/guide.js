@@ -18,7 +18,7 @@ let api = null; // { state, save, levelOpen, sfx, theme, duck, play, simulate, g
 //   next    wait for the "next" button          until   wait for a game event: move, record, cutOn, splice,
 //                                                       cutOff, freeze, rewind, drop, win, or 'goal' (you reach
 //                                                       the goal; goal 'end' = the end of the route)
-//   goal    arrow over: exit | plate | gem | rw (rewind tile) | echo | end
+//   goal    arrow over: exit | plate | gem | rw (rewind tile) | switch | crumble | echo | end
 //   route   footprints along this round's reference solution, up to the goal, and the next key lit
 //   target  a deck element to ring (string or function of the room)      tap   add a tapping hand on it
 //   read    an explanation step: the deck dims around the target (the room stays bright)
@@ -37,6 +37,19 @@ const SCRIPTS = {
     { text: 'g.2c', target: '#tracks .trk:first-child', next: true, read: true },
     { text: 'g.2d', target: '#bUndo', next: true, read: true },
     { text: 'g.2e', route: true, goal: 'exit', until: 'win' },
+  ] },
+  '1-5': { key: 't15', steps: [
+    { text: 'g.15a', goal: 'gem', next: true, read: true },
+  ] },
+  '2-4': { key: 't24', steps: [
+    { text: 'g.24a', goal: 'switch', next: true, read: true },
+    { text: 'g.24b', route: true, goal: 'exit', until: 'win' },
+  ] },
+  '2-5': { key: 't25', steps: [
+    { text: 'g.25a', goal: 'crumble', next: true, read: true },
+    { text: 'g.25b', route: true, goal: 'plate', until: 'goal' },
+    { text: 'g.8d', target: '#bRecord', tap: true, until: 'record' },
+    { text: 'g.25c', route: true, goal: 'exit', until: 'win' },
   ] },
   '5-1': { key: 't5', steps: [
     { text: 'g.5a', target: '#tracks .trk.lk', next: true, read: true },
@@ -83,6 +96,8 @@ function goalCell(g, P, st) {
   if (g === 'gem') return L.gem;
   if (g === 'plate') { const k = Object.keys(L.plates)[0]; return k ? L.plates[k][0] : null; }
   if (g === 'echo') { const a = st.actors[0]; return st.actors.length > 1 ? [a.x, a.y] : null; }
+  if (g === 'switch') { const k = Object.keys(L.toggles)[0]; return k ? L.toggles[k][0] : null; }
+  if (g === 'crumble') return L.crumble[0] || null;
   if (g === 'rw') { for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (L.tile[y][x] === '~') return [x, y]; }
   return null;
 }
@@ -207,7 +222,8 @@ export const Guide = {
 
 /* ---------- manual ---------- */
 // Each page plays a little scripted room in real 3D, like a demo tape in the VCR (see demos.js).
-const PAGES = [{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 5 }, { k: 6 }, { k: 7 }, { k: 8, lock: '5-1' }, { k: 9, lock: '6-1' },
+const PAGES = [{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }, { k: 5 }, { k: 6 }, { k: 7 }, { k: 15, lock: '1-5' }, { k: 13, lock: '2-4' }, { k: 14, lock: '2-5' },
+  { k: 8, lock: '5-1' }, { k: 9, lock: '6-1' },
   { k: 11, lock: '8-1' }, { k: 12, lock: '9-1' }, { k: 10 }];
 const ARW = { U: '↑', D: '↓', L: '←', R: '→', W: '·' };
 const TICK = 480, HOLD = 4; // ms per step; steps to hold the last frame before the next take

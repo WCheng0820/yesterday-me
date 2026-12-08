@@ -3,16 +3,19 @@
 A time-loop co-op puzzle game that runs in the browser. Every round is recorded, and next round your past self (an "echo") replays exactly what you did. To clear a room, you need to work alongside up to 4 of your past selves. Get the timing wrong and an echo walks into a laser: that's a paradox, and the round resets.
 
 - 3D rooms with a fixed camera, controlled with up/down/left/right moves
-- 26 rooms over 10 chapters, each worth 3 stars: clear the room, finish the winning round within the room's step goal, and collect the gem
+- 46 rooms over 10 chapters (5 per chapter, 3 in the two combination chapters 7 and 10), each worth 3 stars: clear the room, finish the winning round within the room's step goal, and collect the gem
 - Mechanics built around meeting your past self:
+  - **Toggle switches** (from chapter 2): a square switch flips its door every time someone or a box steps on it, and the door stays that way. Two arrivals at the same moment cancel out, so you count the flips: odd means open.
+  - **Crumbling floor** (from chapter 2): cracked tiles hold once. After someone has stood on one and left, it falls into a pit, unless the next person steps on in the same moment (walking right on an echo's heels). A box fills the hole.
+  - **Room rules**, shown after the room's name: *gem first* (the exit only counts once you hold the gem) and *everyone out* (every echo has to stand on the exit with you). Some rooms also cap the number of echoes.
   - **Tape splicing** (chapter 5): some rooms start with "yesterday's tape", a locked echo you can't erase. You can splice its track instead, cutting a cell or inserting a wait, with a limited number of splices.
   - **Watched echoes** (chapter 6): in some rooms an echo you can see (same row or column, nothing in between) pauses its tape for that step.
   - Chapter 7 combines both.
   - **Don't let yesterday see you** (chapter 8): each echo looks straight ahead, the way it last tried to move. If today's you steps into that line it's a paradox. An echo that bumps into a wall turns without moving, a box blocks its view, and standing on its cell keeps you hidden.
   - **Rewind tiles** (chapter 9): an echo that steps on ⏪ plays its tape backwards and walks back the way it came. A step that bumped a wall becomes a real step on the way back, so you can write a route in reverse.
   - Chapter 10 combines both.
-- A step-by-step tutorial on rooms 1-1, 1-2, 5-1, 6-1, 8-1 and 9-1 that shows where to go and what to press: a bouncing arrow over the goal, glowing footprints along the route, the next key lit (keyboard keys on desktop, the D-pad on touch screens) and a tapping hand on buttons. Its bubble sits above the deck and the room is fitted above it, so nothing is covered. You can skip it, and replay it from the rear-panel settings.
-- A VCR owner's manual (book button). Each page plays a short demo room in live 3D, in the current art style, with VCR-style playback controls. Pages for splicing and watched echoes unlock when you reach those chapters.
+- A step-by-step tutorial on rooms 1-1, 1-2, 2-4, 2-5, 5-1, 6-1, 8-1 and 9-1 (plus a note on the first room with a rule, 1-5) that shows where to go and what to press: a bouncing arrow over the goal, glowing footprints along the route, the next key lit (keyboard keys on desktop, the D-pad on touch screens) and a tapping hand on buttons. Its bubble sits above the deck and the room is fitted above it, so nothing is covered. You can skip it, and replay it from the rear-panel settings.
+- A VCR owner's manual (book button). Each page plays a short demo room in live 3D, in the current art style, with VCR-style playback controls. Pages for room rules, toggle switches, crumbling floor, splicing, watched echoes, wary echoes and rewind tiles unlock when you reach the first room that uses them.
 - A daily challenge with a modifier and a daily leaderboard, plus 3 daily tasks with a reward chest and a 7-day check-in
 - Background music synthesised live (no audio files). Every echo in the room adds a layer (bass, drums, arpeggio, counter-melody), so your past selves play along. Undo winds the tape back, a paradox jams it, and an echo on a rewind tile plays its layer backwards. Each art style has its own instruments, and music has its own switch and volume in the rear-panel settings.
 - 3 selectable art styles. **Toy** is open from the start. **Paper** unlocks when you clear chapter 1, and **Neon** unlocks with a 7-day check-in streak

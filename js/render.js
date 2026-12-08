@@ -16,6 +16,18 @@ function rewindTex() {
   return (rwTex = new THREE.CanvasTexture(c));
 }
 
+// floor marking for crumbling floor: dark cracks across the slab
+let ckTex = null;
+function crackTex() {
+  if (ckTex) return ckTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'); x.strokeStyle = 'rgba(40,30,20,.75)'; x.lineWidth = 5; x.lineCap = x.lineJoin = 'round';
+  for (const l of [[[10, 30], [44, 52], [62, 40], [90, 70], [120, 62]], [[44, 52], [50, 96], [30, 120]], [[90, 70], [96, 110]], [[62, 40], [70, 8]]]) {
+    x.beginPath(); l.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.stroke();
+  }
+  return (ckTex = new THREE.CanvasTexture(c));
+}
+
 export class Renderer {
   constructor(host) {
     this.host = host;
@@ -73,7 +85,7 @@ export class Renderer {
       parent.add(m); return m;
     };
     const glow = th.glowAll;
-    this.doors = []; this.plates = []; this.lasers = []; this.pits = {};
+    this.doors = []; this.plates = []; this.lasers = []; this.pits = {}; this.toggles = []; this.crumble = {};
     for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) {
       const t = L.tile[y][x];
       if (t === '#') {
@@ -91,7 +103,26 @@ export class Renderer {
         lid.visible = false; this.pits[x + ',' + y] = lid;
         continue;
       }
+      if (t === '=') {
+        // a slab over a pit: it sags once stood on, then drops away; a box pushed in later shows as a lid
+        add(new THREE.BoxGeometry(0.98, 0.1, 0.98), th.mat(th.pit), x, -0.55, y, false);
+        const slab = add(new THREE.BoxGeometry(0.94, 0.2, 0.94), th.mat((x + y) % 2 ? th.floorA : th.floorB), x, -0.1, y, !!glow);
+        const ck = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ map: crackTex(), transparent: true, depthWrite: false }));
+        ck.rotation.x = -Math.PI / 2; ck.position.y = 0.101; slab.add(ck);
+        const lid = add(new THREE.BoxGeometry(0.9, 0.2, 0.9), th.mat(th.crate), x, -0.1, y); lid.visible = false;
+        this.crumble[x + ',' + y] = { slab, ck, lid };
+        continue;
+      }
       add(new THREE.BoxGeometry(0.98, 0.2, 0.98), th.mat((x + y) % 2 ? th.floorA : th.floorB), x, -0.1 + wob() * 0.3, y, !!glow);
+      if (t >= '1' && t <= '4') {
+        // toggle switch: a square pad with a lever that flips over each time someone steps on
+        const k = 'abcd'[t - 1];
+        add(new THREE.BoxGeometry(0.62, 0.06, 0.62), th.mat(th.plate, { glow: true, ei: 0.25 }), x, 0.03, y);
+        const lever = new THREE.Group(); lever.position.set(x, 0.06, y); sc.add(lever);
+        const stick = add(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 10), th.mat(th.wall), 0, 0.2, 0, false, lever);
+        add(new THREE.SphereGeometry(0.1, 14, 10), th.mat(th.door, { glow: true, ei: 0.6 }), 0, 0.2, 0, false, stick);
+        lever.rotation.z = 0.6; this.toggles.push({ k, lever });
+      }
       if (t === '~') { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84), new THREE.MeshBasicMaterial({ map: rewindTex(), transparent: true, depthWrite: false })); d.rotation.x = -Math.PI / 2; d.position.set(x, 0.011, y); sc.add(d); }
       if (t >= 'a' && t <= 'd') this.plates.push({ k: t, m: add(new THREE.CylinderGeometry(0.36, 0.38, 0.08, 28), th.mat(th.plate, { glow: true, ei: 0.25 }), x, 0.04, y), x, y });
       if (t >= 'A' && t <= 'D') this.doors.push({ k: t.toLowerCase(), m: add(new THREE.BoxGeometry(0.9, 0.74, 0.9), th.mat(th.door, { glow: !!glow, transparent: true, opacity: 0.9 }), x, 0.37, y) });
@@ -156,6 +187,11 @@ export class Renderer {
       if (snap) { m.position.set(b.x, 0.37, b.y); m.visible = !b.gone; }
     });
     for (const k in this.pits) this.pits[k].visible = st.filled.includes(k);
+    for (const k in this.crumble) {
+      const c = this.crumble[k], down = (st.broken || []).includes(k);
+      c.lid.visible = st.filled.includes(k); c.down = down; c.worn = (st.worn || []).includes(k);
+      if (snap) { c.slab.visible = !down; c.slab.position.y = -0.1; }
+    }
     this.setSight(st.sight || []);
     if (this.gem) this.gem.visible = !st.gem;
   }
@@ -271,6 +307,13 @@ export class Renderer {
       for (const d of this.doors) {
         const open = st.open[d.k];
         d.m.position.y = lerp(d.m.position.y, open ? -0.3 : 0.37, k); d.m.scale.y = lerp(d.m.scale.y, open ? 0.12 : 1, k);
+      }
+      for (const g of this.toggles) g.lever.rotation.z = lerp(g.lever.rotation.z, st.tog?.[g.k] ? -0.6 : 0.6, k);
+      for (const key in this.crumble) {
+        const c = this.crumble[key];
+        if (c.down) { c.slab.position.y = lerp(c.slab.position.y, -1.4, k * 0.6); if (c.slab.position.y < -1.2) c.slab.visible = false; }
+        else c.slab.position.y = lerp(c.slab.position.y, c.worn ? -0.14 : -0.1, k);
+        c.ck.material.opacity = c.worn || c.down ? 1 : 0.45;
       }
       for (const p of this.plates) {
         const on = st.actors.some(a => a.alive && a.x === p.x && a.y === p.y) || st.boxes.some(b => !b.gone && b.x === p.x && b.y === p.y);

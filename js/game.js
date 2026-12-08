@@ -113,7 +113,8 @@ const last = () => P.states[P.states.length - 1];
 // locked tapes (yesterday's) count toward the room's echo limit; the daily 'tight' rule allows only par of your own
 const maxEchoes = () => (P.mod === 'tight' ? P.locked + P.def.par : P.def.max ?? MAX_ECHOES);
 const cutsLeft = () => (P.def.cuts || 0) - P.edits.length;
-const levelOpen = id => { const i = ORDER.indexOf(id); return i <= 0 || !!S.stars[ORDER[i - 1]]; };
+// a room is open once the one before it is cleared; rooms cleared before new ones were added stay open
+const levelOpen = id => { const i = ORDER.indexOf(id); return i <= 0 || !!S.stars[ORDER[i - 1]] || !!S.stars[id]; };
 
 function startLevel(id, daily) {
   const pick = daily ? dailyPick(S.daily.date) : null;
@@ -180,6 +181,8 @@ function act(a) {
     if (P.mod === 'gemrun' && !next.gem) toast(t('needGem'));
     else { hud(); win(next); return; }
   }
+  // on the exit, but the room's rule isn't met yet
+  if (P.L.rule && !next.win && me.alive && me.x === P.L.exit[0] && me.y === P.L.exit[1] && !(prev.actors.at(-1).x === me.x && prev.actors.at(-1).y === me.y)) toast(t('ruleNeed.' + P.L.rule));
   if (P.mine.length >= P.def.steps) record(true);
   hud();
   Guide.emit('move');
@@ -300,7 +303,7 @@ const echoCol = n => hex(THEMES[S.theme].echoes[n % 4]);
 function hud() {
   if (!P) return;
   const ch = chapterOf(P.id), N = P.def.steps, k = P.mine.length, n = P.echoes.length;
-  $('#lvName').textContent = P.daily ? t('dailyT') : P.id + ' · ' + t(ch.key);
+  $('#lvName').textContent = P.daily ? t('dailyT') : P.id + ' · ' + t(ch.key) + (P.def.rule ? ' · ' + t('rule.' + P.def.rule) : '');
   const seg = (l, v) => `<span><small>${esc(t(l))}</small><b>${v}</b></span>`;
   $('#lcd').innerHTML = seg('lcdR', n - P.locked + 1) + seg('lcdE', n + '/' + maxEchoes()) + (P.daily ? '' : seg('lcdP', '≤' + pad(P.def.goal)).replace('<span>', k > P.def.goal ? '<span class="over">' : '<span>')) + seg('lcdS', pad(k) + '/' + pad(N))
     + `<span class="recdot${k ? ' on' : ''}">REC</span>`;
