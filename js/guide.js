@@ -6,89 +6,171 @@ import { DEMOS, playTake } from './demos.js';
 import { sees } from './sim.js';
 
 const $ = s => document.querySelector(s);
-let api = null; // { state, save, levelOpen, sfx, theme } from game.js
+let api = null; // { state, save, levelOpen, sfx, theme, duck, play, simulate, guide3d, refit } from game.js
 
 /* ---------- coach ---------- */
-// Each script runs the first time its room starts. A step either waits for "next" or for a game event:
-// move, plate (you stepped on a plate), record, cutOn, splice, cutOff, freeze, seen, rewind, win.
-// soft steps don't dim the screen, so the player can play while reading.
+// Each script runs the first time its room starts. The bubble sits just above the deck (the room is fitted
+// above it, so nothing is covered), and the room itself shows where to go: a bouncing arrow over the goal
+// and glowing footprints along the room's reference solution, with the key for the next step lit.
+//
+// Step fields
+//   text    i18n key of the explanation
+//   next    wait for the "next" button          until   wait for a game event: move, record, cutOn, splice,
+//                                                       cutOff, freeze, rewind, drop, win, or 'goal' (you reach
+//                                                       the goal; goal 'end' = the end of the route)
+//   goal    arrow over: exit | plate | gem | rw (rewind tile) | echo | end
+//   route   footprints along this round's reference solution, up to the goal, and the next key lit
+//   target  a deck element to ring (string or function of the room)      tap   add a tapping hand on it
+//   read    an explanation step: the deck dims around the target (the room stays bright)
+const cutCell = P => { const [i, , c] = P.def.edits[0]; return `#tracks .trk[data-e="${i}"] i[data-c="${c}"]`; };
 const SCRIPTS = {
   '1-1': { key: 't1', steps: [
-    { text: 'g.1a', next: true },
-    { text: 'g.1b', target: '.dpad', until: 'move', soft: true },
-    { text: 'g.1c', target: '#tracks .trk.me', next: true },
-    { text: 'g.1d', target: '#lcd', next: true },
-    { text: 'g.1e', until: 'win', soft: true },
+    { text: 'g.1a', goal: 'exit', next: true, read: true },
+    { text: 'g.1b', route: true, goal: 'exit', until: 'move' },
+    { text: 'g.1c', target: '#tracks .trk.me', next: true, read: true },
+    { text: 'g.1d', target: '#lcd', next: true, read: true },
+    { text: 'g.1e', route: true, goal: 'exit', until: 'win' },
   ] },
   '1-2': { key: 't2', steps: [
-    { text: 'g.2a', until: 'plate', soft: true },
-    { text: 'g.2b', target: '#bRecord', until: 'record' },
-    { text: 'g.2c', target: '#tracks .trk:first-child', next: true },
-    { text: 'g.2d', target: '#bUndo', next: true },
-    { text: 'g.2e', until: 'win', soft: true },
+    { text: 'g.2a', route: true, goal: 'plate', until: 'goal' },
+    { text: 'g.2b', target: '#bRecord', tap: true, until: 'record' },
+    { text: 'g.2c', target: '#tracks .trk:first-child', next: true, read: true },
+    { text: 'g.2d', target: '#bUndo', next: true, read: true },
+    { text: 'g.2e', route: true, goal: 'exit', until: 'win' },
   ] },
   '5-1': { key: 't5', steps: [
-    { text: 'g.5a', target: '#tracks .trk.lk', next: true },
-    { text: 'g.5b', target: '#bCut', until: 'cutOn' },
-    { text: 'g.5c', target: '#cutbar', until: 'splice' },
-    { text: 'g.5d', target: '#cutDone', until: 'cutOff' },
-    { text: 'g.5e', until: 'win', soft: true },
+    { text: 'g.5a', target: '#tracks .trk.lk', next: true, read: true },
+    { text: 'g.5b', target: '#bCut', tap: true, until: 'cutOn' },
+    { text: 'g.5c', target: cutCell, tap: true, until: 'splice' },
+    { text: 'g.5d', target: '#cutDone', tap: true, until: 'cutOff' },
+    { text: 'g.5e', route: true, goal: 'exit', until: 'win' },
   ] },
   '6-1': { key: 't6', steps: [
-    { text: 'g.6a', next: true },
-    { text: 'g.6b', until: 'freeze', soft: true },
-    { text: 'g.6c', target: '#tracks .trk.eye', next: true },
-    { text: 'g.6d', until: 'win', soft: true },
+    { text: 'g.6a', goal: 'echo', next: true, read: true },
+    { text: 'g.6b', route: true, until: 'freeze' },
+    { text: 'g.6c', target: '#tracks .trk.eye', next: true, read: true },
+    { text: 'g.6d', route: true, goal: 'exit', until: 'win' },
   ] },
   '8-1': { key: 't8', steps: [
-    { text: 'g.8a', next: true },
-    { text: 'g.8b', until: 'record', soft: true },
-    { text: 'g.8c', until: 'win', soft: true },
+    { text: 'g.8a', goal: 'plate', next: true, read: true },
+    { text: 'g.8b', route: true, goal: 'end', until: 'goal' },
+    { text: 'g.8d', target: '#bRecord', tap: true, until: 'record' },
+    { text: 'g.8c', route: true, goal: 'exit', until: 'win' },
   ] },
   '9-1': { key: 't9', steps: [
-    { text: 'g.9a', next: true },
-    { text: 'g.9b', until: 'rewind', soft: true },
-    { text: 'g.9c', target: '#tracks .trk.rw', next: true },
-    { text: 'g.9d', until: 'win', soft: true },
+    { text: 'g.9a', goal: 'rw', next: true, read: true },
+    { text: 'g.9b', goal: 'rw', until: 'record' },
+    { text: 'g.9h', until: 'rewind' },
+    { text: 'g.9c', target: '#tracks .trk.rw', next: true, read: true },
+    { text: 'g.9e', target: '#bDrop', tap: true, until: 'drop' },
+    { text: 'g.9d', route: true, goal: 'end', until: 'goal' },
+    { text: 'g.8d', target: '#bRecord', tap: true, until: 'record' },
+    { text: 'g.9g', route: true, goal: 'exit', until: 'win' },
   ] },
 };
 
 let run = null, raf = 0; // { script, i }
-
+let plan = null;          // this step's route: { cells, next, n, m, off, at }
+const KEYCAP = { U: '↑', D: '↓', L: '←', R: '→', W: '␣' };
+const touch = () => matchMedia('(pointer: coarse)').matches;
 const visible = el => el && !el.hidden && el.offsetParent !== null && el.getBoundingClientRect().width > 0;
+const step = () => run.script.steps[run.i];
+
+// where the arrow goes, in room cells
+function goalCell(g, P, st) {
+  const L = P.L;
+  if (g === 'exit') return L.exit;
+  if (g === 'gem') return L.gem;
+  if (g === 'plate') { const k = Object.keys(L.plates)[0]; return k ? L.plates[k][0] : null; }
+  if (g === 'echo') { const a = st.actors[0]; return st.actors.length > 1 ? [a.x, a.y] : null; }
+  if (g === 'rw') { for (let y = 0; y < L.h; y++) for (let x = 0; x < L.w; x++) if (L.tile[y][x] === '~') return [x, y]; }
+  return null;
+}
+
+// follow this round's reference solution from where you are; off = you left it (undo gets you back)
+function makePlan(s, P) {
+  const sol = P.def.sol[P.echoes.length - P.locked];
+  if (!s.route || !sol) return null;
+  if (!sol.startsWith(P.mine)) return { off: true };
+  const states = api.simulate(sol), me = i => { const a = states[Math.min(i, states.length - 1)].actors.at(-1); return [a.x, a.y]; };
+  let m = sol.length;
+  const gc = s.goal && s.goal !== 'end' ? goalCell(s.goal, P, states[0]) : null;
+  if (gc) for (let i = 1; i < states.length; i++) { const [x, y] = me(i); if (x === gc[0] && y === gc[1]) { m = i; break; } }
+  const k = P.mine.length, cells = [];
+  for (let i = k + 1; i <= m; i++) cells.push(me(i));
+  return { cells, next: k < m ? sol[k] : null, n: Math.min(k, m), m, done: k >= m };
+}
+
+function refresh() {
+  if (!run) return;
+  const s = step(), P = api.play(); if (!P) return;
+  plan = makePlan(s, P);
+  const st = P.states[P.states.length - 1];
+  const arrow = plan && plan.off ? null : s.goal === 'end' ? (plan && plan.cells.length ? plan.cells[plan.cells.length - 1] : null) : s.goal ? goalCell(s.goal, P, st) : null;
+  api.guide3d({ arrow, feet: plan && !plan.off ? plan.cells : [] });
+  // the action line under the explanation: which key next, how far along, or how to get back on the path
+  const act = $('#coachAct'), keys = $('#coachKeys');
+  let line = '';
+  if (plan && plan.off) line = t('ga.off');
+  else if (plan && plan.next) line = t('ga.step', { k: KEYCAP[plan.next] }) + (plan.m > 1 ? ` (${plan.n}/${plan.m})` : '') + (touch() ? '' : ' · ' + t('ga.keys')); // on touch the lit D-pad button says it
+  act.textContent = line; act.hidden = !line; act.classList.toggle('off', !!(plan && plan.off));
+  keys.hidden = !(plan && plan.next) || touch();
+  act.parentNode.hidden = act.hidden && keys.hidden;
+  keys.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', plan && b.dataset.k === plan.next));
+  document.querySelectorAll('.dpad .gl').forEach(b => b.classList.remove('gl'));
+  if (plan && plan.next) document.querySelector(`.dpad [data-dir="${plan.next}"]`)?.classList.add('gl');
+  // reaching the goal (or the end of the route) moves on by itself
+  if (s.until === 'goal') {
+    const me = st.actors[st.actors.length - 1], gc = s.goal === 'end' ? null : goalCell(s.goal, P, st);
+    if ((gc && me.x === gc[0] && me.y === gc[1]) || (s.goal === 'end' && plan && plan.done)) { setTimeout(() => run && step() === s && advance(), 250); }
+  }
+  api.refit();
+}
 
 function place() {
   if (!run) return;
-  const step = run.script.steps[run.i], hole = $('#coachHole'), bub = $('#coachBubble');
-  const el = step.target ? document.querySelector(step.target) : null;
-  const r = visible(el) ? el.getBoundingClientRect() : null;
-  $('#coach').classList.toggle('soft', !!step.soft);
-  $('#coach').classList.toggle('lit', !!r);
-  if (r) Object.assign(hole.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' });
-  // bubble: above a target in the lower half, below one in the upper half, otherwise under the label sticker
-  const bw = bub.offsetWidth, bh = bub.offsetHeight, W = innerWidth, H = innerHeight;
-  let x, y;
+  const s = step(), dim = $('#coachDim'), hole = $('#coachHole'), hand = $('#coachHand'), bub = $('#coachBubble');
+  const sel = plan && plan.off ? '#bUndo' : typeof s.target === 'function' ? s.target(api.play()) : s.target;
+  const el = sel ? document.querySelector(sel) : null, r = visible(el) ? el.getBoundingClientRect() : null;
+  const dock = $('#dock').getBoundingClientRect();
+  // the bubble rides just above the deck
+  bub.style.left = Math.max(12, Math.min(innerWidth - bub.offsetWidth - 12, dock.left + dock.width / 2 - bub.offsetWidth / 2)) + 'px';
+  // on touch screens the D-pad floats above the deck: sit above it too
+  const pad = document.querySelector('.dpad'), base = visible(pad) ? Math.min(dock.top, pad.getBoundingClientRect().top) : dock.top;
+  const top = Math.max(8, base - bub.offsetHeight - 10);
+  if (top !== place.top) { place.top = top; bub.style.top = top + 'px'; api.refit(); } // keep the room fitted above it
+  // reading steps dim only the deck, around the target; the room is never covered
+  dim.hidden = !s.read;
+  if (s.read) Object.assign(dim.style, { left: dock.left + 'px', top: dock.top + 'px', width: dock.width + 'px', height: dock.height + 'px' });
+  hole.hidden = !r;
   if (r) {
-    x = Math.min(W - bw - 12, Math.max(12, r.left + r.width / 2 - bw / 2));
-    y = r.top > H / 2 ? r.top - bh - 18 : r.bottom + 18;
-  } else { x = (W - bw) / 2; y = step.soft ? Math.max(90, H * 0.12) : H * 0.32; }
-  bub.style.left = x + 'px'; bub.style.top = Math.max(12, Math.min(H - bh - 12, y)) + 'px';
+    const ox = s.read ? dock.left : 0, oy = s.read ? dock.top : 0;
+    const host = s.read ? dim : $('#coach'); if (hole.parentNode !== host) host.append(hole);
+    Object.assign(hole.style, { position: s.read ? 'absolute' : 'fixed', left: r.left - ox - 5 + 'px', top: r.top - oy - 5 + 'px', width: r.width + 10 + 'px', height: r.height + 10 + 'px' });
+    hole.classList.toggle('shade', !!s.read);
+  }
+  hand.hidden = !(r && (s.tap || (plan && plan.off)));
+  if (!hand.hidden) Object.assign(hand.style, { left: r.left + r.width / 2 - 6 + 'px', top: r.top + r.height / 2 + 'px' });
   raf = requestAnimationFrame(place); // targets move when the deck re-renders
 }
 
 function show() {
-  const step = run.script.steps[run.i], n = run.script.steps.length;
-  $('#coach').hidden = false;
-  $('#coachText').textContent = t(step.text);
+  const s = step(), n = run.script.steps.length;
+  $('#coach').hidden = false; document.body.classList.add('coaching');
+  $('#coachText').textContent = t(s.text);
   $('#coachN').textContent = run.i + 1 + ' / ' + n;
-  $('#coachNext').hidden = !step.next;
+  $('#coachNext').hidden = !s.next;
   $('#coachNext').textContent = t(run.i === n - 1 ? 'gDone' : 'gNext');
+  refresh();
   cancelAnimationFrame(raf); place();
 }
 
 function finish(done) {
   if (run && done) { api.state().tut[run.script.key] = 1; api.save(); }
-  run = null; cancelAnimationFrame(raf); $('#coach').hidden = true;
+  run = null; plan = null; cancelAnimationFrame(raf);
+  $('#coach').hidden = true; document.body.classList.remove('coaching');
+  document.querySelectorAll('.dpad .gl').forEach(b => b.classList.remove('gl'));
+  api?.guide3d({ arrow: null, feet: [] }); api?.refit();
 }
 
 function advance() {
@@ -101,6 +183,7 @@ export const Guide = {
     api = a;
     $('#coachNext').addEventListener('click', () => run && advance());
     $('#coachSkip').addEventListener('click', () => { if (run) { api.sfx('ui'); finish(true); } });
+    $('#coachKeys').innerHTML = ['U', 'L', 'W', 'R', 'D'].map(k => `<b data-k="${k}" class="k${k}">${KEYCAP[k]}</b>`).join('');
     onLang(() => { if (run) show(); if (!$('#manual').hidden) renderPage(); });
     Manual.wire();
   },
@@ -110,11 +193,12 @@ export const Guide = {
     const s = SCRIPTS[id];
     if (s && !api.state().tut[s.key]) { run = { script: s, i: 0 }; setTimeout(() => run && show(), 400); }
   },
+  // game events; 'refresh' = the round changed (move, undo, reset), so redraw the route
   emit(ev) {
     if (!run) return;
-    const step = run.script.steps[run.i];
     if (ev === 'win') { finish(true); return; }
-    if (step.until === ev) advance();
+    if (step().until === ev) { advance(); return; }
+    refresh();
   },
   active: () => !!run,
   reset() { api.state().tut = {}; api.save(); },

@@ -109,7 +109,8 @@ export class Renderer {
     ex.rotation.x = -Math.PI / 2; this.exit = ex;
     this.gem = L.gem ? add(new THREE.OctahedronGeometry(0.22), th.mat(th.gem, { glow: true, ei: 0.7 }), L.gem[0], 0.45, L.gem[1]) : null;
     this.boxes = L.boxes.map(([x, y]) => add(new THREE.BoxGeometry(0.74, 0.74, 0.74), th.mat(th.crate), x, 0.37, y));
-    this.actors = []; this.dots = null; this.marks = []; this.eyes = null;
+    this.actors = []; this.dots = null; this.marks = []; this.eyes = null; this.guide = null;
+    if (this.guideData) this.setGuide(this.guideData);
     this.resize();
   }
 
@@ -170,6 +171,29 @@ export class Renderer {
     this.fx.push({ t: 0, max: 0.8, done: () => { g.remove(sp); sp.material.map.dispose(); sp.material.dispose(); } });
   }
 
+  // tutorial: a bouncing arrow over the goal and gold footprints along the suggested route
+  setGuide(g) {
+    this.guideData = g;
+    if (!this.scene) return;
+    if (this.guide) { this.scene.remove(this.guide); this.guide.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); this.guide = null; }
+    if (!g || (!g.arrow && !(g.feet && g.feet.length))) return;
+    const grp = this.guide = new THREE.Group(), gold = 0xffc400;
+    if (g.arrow) {
+      const a = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 20), new THREE.MeshBasicMaterial({ color: gold }));
+      a.rotation.x = Math.PI; a.position.set(g.arrow[0], 1.25, g.arrow[1]); a.userData.arrow = true; grp.add(a);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.4, 32), new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.8, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; ring.position.set(g.arrow[0], 0.03, g.arrow[1]); ring.userData.ring = true; grp.add(ring);
+    }
+    const geo = new THREE.CircleGeometry(0.13, 16); geo.rotateX(-Math.PI / 2); geo.scale(1, 1, 1.35);
+    let prev = null, j = 0;
+    for (const [x, y] of g.feet || []) {
+      if (prev && prev[0] === x && prev[1] === y) continue; // a wait: no new footprint
+      const f = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: gold, transparent: true, opacity: 0.6, depthWrite: false }));
+      f.position.set(x, 0.025, y); f.userData.foot = j++; grp.add(f); prev = [x, y];
+    }
+    this.scene.add(grp);
+  }
+
   // wary rooms: a glowing strip on the floor for what each echo is looking at
   setSight(lines) {
     if (this.eyes) { this.scene.remove(this.eyes); this.eyes.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); this.eyes = null; }
@@ -214,11 +238,11 @@ export class Renderer {
     if (!this.L) return;
     const w = this.host.clientWidth, h = Math.max(1, this.host.clientHeight), L = this.L;
     const { top = 0, bottom = 0 } = this.inset || {};
-    const avail = Math.max(h * 0.35, h - top - bottom), a = w / avail;
+    const avail = Math.max(h * 0.22, h - top - bottom), a = w / avail; // the free band between label and deck (or tutorial bubble)
     const cx = (L.w - 1) / 2, cz = (L.h - 1) / 2;
     const fit = Math.max((L.h + 1.6) * 0.37, (L.w + 0.6) / 2 / a) + 0.15; // half-height of the free band, in world units
     const halfH = fit * h / avail, perPx = 2 * halfH / h;
-    const shift = (top - bottom) / 2 * perPx * (avail === h - top - bottom ? 1 : 0);
+    const shift = (top - bottom) / 2 * perPx; // centre the room in that band
     this.view = { cx, cz, half: halfH };
     this.cam.left = -halfH * w / h; this.cam.right = halfH * w / h; this.cam.top = halfH + shift; this.cam.bottom = -halfH + shift;
     this.cam.position.set(cx, 18, cz + 12); this.cam.lookAt(cx, 0, cz + 0.4);
@@ -262,6 +286,11 @@ export class Renderer {
         l.beam.rotation.y = fy !== ey ? Math.PI / 2 : 0;
         l.beam.material.opacity = 0.7 + Math.sin(t * 20) * 0.15;
       });
+    }
+    if (this.guide) for (const o of this.guide.children) {
+      if (o.userData.arrow) { o.position.y = 1.45 + Math.abs(Math.sin(t * 3.2)) * 0.3; o.rotation.y += dt * 2; }
+      else if (o.userData.ring) o.material.opacity = 0.45 + Math.sin(t * 4) * 0.3;
+      else o.material.opacity = 0.3 + 0.6 * Math.max(0, Math.sin(t * 4 - o.userData.foot * 0.7)); // a wave running along the path
     }
     if (this.gem) { this.gem.rotation.y += dt * 1.6; this.gem.position.y = 0.45 + Math.sin(t * 2.4) * 0.06; }
     if (this.exit) this.exit.rotation.z += dt * 0.8;

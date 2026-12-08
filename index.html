@@ -115,9 +115,12 @@
 
 <!-- coach: spotlight + bubble for first-time guidance -->
 <div id="coach" class="coach" hidden>
-  <div class="coach-hole" id="coachHole"></div>
+  <div class="coach-dim" id="coachDim" hidden></div>
+  <div class="coach-hole" id="coachHole" hidden></div>
+  <div class="coach-hand" id="coachHand" hidden aria-hidden="true">👆</div>
   <div class="coach-bubble" id="coachBubble" role="dialog" aria-live="polite">
     <p id="coachText"></p>
+    <div class="coach-act"><div id="coachKeys" class="coach-keys" hidden aria-hidden="true"></div><span id="coachAct" hidden></span></div>
     <div class="coach-foot"><small id="coachN"></small><button type="button" class="link-sm" id="coachSkip" data-i18n="gSkip"></button><button type="button" class="pri" id="coachNext"></button></div>
   </div>
 </div>

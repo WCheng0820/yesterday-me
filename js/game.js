@@ -142,6 +142,7 @@ function resetRound() {
   renderer.setActors(P.echoes.length + 1);
   renderer.setState(last(), true);
   paths(); hud();
+  Guide.emit('refresh');
 }
 function paths() {
   const n = P.echoes.length;
@@ -192,6 +193,7 @@ function undo() {
   P.mine = P.mine.slice(0, -1); P.states.pop();
   renderer.setActors(P.echoes.length + 1); renderer.setState(last(), true); sfx('ui'); hud();
   Music.rewinding(last().rev); Music.fx('rewind');
+  Guide.emit('refresh');
 }
 function record(auto) {
   if (!P || P.busy) return;
@@ -213,6 +215,7 @@ function dropEcho() {
   const i = P.echoes.length - 1;
   P.echoes.pop(); P.edits = P.edits.filter(e => e.i !== i); // splices on a dropped tape are refunded
   sfx('ui'); resetRound();
+  Guide.emit('drop');
 }
 function restartLevel() { if (!P || P.busy) return; P.echoes = levelTapes(P.def, false); P.edits = []; P.cut = false; P.hint = null; resetRound(); }
 
@@ -338,12 +341,15 @@ function hud() {
   fitView();
 }
 // keep the room inside the space between the label sticker and the deck
+// the room is fitted between the label sticker and whatever sits on top of the deck (the tip or the tutorial bubble)
 function fitView() {
-  const h = innerHeight, top = $('#sticker').getBoundingClientRect().bottom + 8, bottom = h - $('#dock').getBoundingClientRect().top + 8;
-  renderer.setInset(Math.max(0, top), Math.max(0, bottom));
+  const h = innerHeight, top = $('#sticker').getBoundingClientRect().bottom + 8;
+  let edge = $('#dock').getBoundingClientRect().top;
+  for (const el of [$('#tip'), $('#coach').hidden ? null : $('#coachBubble')]) if (el && el.getClientRects().length) edge = Math.min(edge, el.getBoundingClientRect().top);
+  renderer.setInset(Math.max(0, top), Math.max(0, h - edge + 8));
 }
-new ResizeObserver(() => fitView()).observe($('#dock'));
-function showTip(s) { const el = $('#tip'); el.textContent = s || ''; el.hidden = !s; }
+{ const ro = new ResizeObserver(() => fitView()); ro.observe($('#dock')); ro.observe($('#tip')); ro.observe($('#coachBubble')); }
+function showTip(s) { const el = $('#tip'); el.textContent = s || ''; el.hidden = !s; fitView(); }
 
 /* ---------- panels ---------- */
 // 'front' = the shelf of tapes with today's shelf at the bottom; 'back' = the rear panel (settings)
@@ -538,7 +544,8 @@ function normalise(d) {
 export const Game = {
   start(saved) {
     S = normalise(saved);
-    Guide.init({ state: () => S, save: mark, levelOpen, sfx, theme: () => THEMES[S.theme], duck: d => Music.duck(d) });
+    Guide.init({ state: () => S, save: mark, levelOpen, sfx, theme: () => THEMES[S.theme], duck: d => Music.duck(d),
+      play: () => P, simulate: sol => runRound(P.L, P.echoes, sol), guide3d: x => renderer.setGuide(x), refit: () => fitView() });
     Music.set(S.music, S.musicVol);
     rollDay();
     applyTheme(S.theme);
