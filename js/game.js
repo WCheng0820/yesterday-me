@@ -397,7 +397,7 @@ function todayHTML() {
   const board = boardRows === null ? `<p class="muted">${t('boardLogin')}</p>`
     : !boardRows.length ? `<p class="muted">${t('boardEmpty')}</p>`
     : `<ol class="board">${boardRows.map((r, i) => `<li class="${r.me ? 'me' : ''}"><span>${i + 1}</span><b>${esc(r.name)}${r.me ? ' · ' + t('you') : ''}</b><em>${t('boardRow', { e: r.ech, s: r.steps })}</em></li>`).join('')}</ol>`;
-  return `<section class="shelfrow today" id="todayShelf"><h3 class="sh-lab"><span>${t('tab.today')}</span><small id="cd"></small></h3>
+  return `<section class="shelfrow today" id="todayShelf"><h3 class="sh-lab only-cd"><small id="cd"></small></h3>
     <div class="today-grid"><div class="tcol">
     <button class="vhs" data-a="daily"><span class="v-win"><i></i><i></i></span>
       <span class="v-lab"><b>${t('dailyT')}</b><span>${pk.id}${pk.mir ? ' ' + t('mirrored') : ''}</span><span>${pk.mod === 'tight' ? t('mod.tight', { n: pk.def.par }) : t('mod.' + pk.mod)}</span>
