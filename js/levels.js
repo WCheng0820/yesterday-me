@@ -1,6 +1,8 @@
 // Hand-made rooms. steps = moves per round; goal = most steps in the winning round for the second star\n// (the fewest that still win with the gem); par = echoes the reference solution uses (daily 'tight' rule).
 // sol = one string per round (the last one is the winning round); tests/levels.test.mjs replays it,
-// and the in-game hint shows the next echo's route from it.
+// and the in-game hint shows the next echo's route from it. goal and sol come from a search over every way of
+// recording echoes (up to max), so the second star means letting your echoes do the work.
+// tut = optional simpler route the new-player coach follows instead of sol.
 
 export const CHAPTERS = [
   { id: 1, key: 'ch1', levels: ['1-1', '1-2', '1-3', '1-4', '1-5'] },
@@ -60,19 +62,19 @@ export const LEVELS = {
     '#*B...A..%#',
     '###########'], sol: ['RRRR', 'LLL', 'RDDLLLLRRRRRRRR'] },
 
-  '2-1': { steps: 20, par: 0, goal: 16, map: [
+  '2-1': { steps: 20, par: 1, goal: 9, map: [
     '#########',
     '#@.o..a.#',
     '#.#######',
     '#..A..*%#',
-    '#########'], sol: ['RRRRLLLLDDRRRRRR'] },
+    '#########'], sol: ['RRRRLLLLD', 'UDDRRRRRR'] },
 
-  '2-2': { steps: 20, par: 1, goal: 17, map: [
+  '2-2': { steps: 20, par: 2, goal: 14, map: [
     '##########',
     '#a.o.@..a#',
     '####.#####',
     '#*..A...%#',
-    '##########'], sol: ['RRR', 'LLLRRDDLLLRRRRRRR'] },
+    '##########'], sol: ['RRRLLLRRRLLLLD', 'LLLLLLLLLLLLLL', 'ULDDLLLRRRRRRR'] },
 
   '2-3': { steps: 14, par: 1, goal: 11, map: [
     '###########',
@@ -82,12 +84,12 @@ export const LEVELS = {
     '###########'], sol: ['RRRRRRR', 'DDRRRRWRRRR'] },
 
   // a switch flips its door every time someone steps on, and stays: count the flips (odd = open)
-  '2-4': { steps: 20, par: 0, goal: 18, map: [
+  '2-4': { steps: 20, par: 1, goal: 16, map: [
     '##########',
     '#@..1....#',
     '########.#',
     '#%*A..1..#',
-    '##########'], sol: ['RRRLRRRRRDDLLLLLLL'] },
+    '##########'], sol: ['RLRLRLRLRLRRRLLL', 'RRRRRRRDDLLLLLLL'], tut: ['RRRLRRRRRDDLLLLLLL'] },
 
   // crumbling floor falls in once it is empty: cross right behind (or with) your echo
   '2-5': { steps: 12, par: 1, goal: 9, max: 1, map: [
@@ -97,12 +99,12 @@ export const LEVELS = {
     '######.A%#',
     '##########'], sol: ['RRRRRR', 'RRRRRDDRR'] },
 
-  '3-1': { steps: 14, par: 0, goal: 11, map: [
+  '3-1': { steps: 14, par: 1, goal: 9, map: [
     '##########',
     '#@......*#',
     '###o###..#',
     '#>......%#',
-    '##########'], sol: ['RRDURRRRRDD'] },
+    '##########'], sol: ['RLRLRLRRD', 'RRRRRRRDD'] },
 
   '3-2': { steps: 16, par: 1, goal: 16, map: [
     '###########',
@@ -123,44 +125,44 @@ export const LEVELS = {
     '###########'], sol: ['D', 'RRDDD', 'RRRRRRRRDDDDLLLL'] },
 
   // switch 1 opens both A doors, and the lower one is the laser shield: flip it back before the lane
-  '3-4': { steps: 20, par: 0, goal: 18, map: [
+  '3-4': { steps: 20, par: 1, goal: 12, map: [
     '###########',
     '#@.1..A.#1#',
     '#######...#',
     '#>A...*..%#',
-    '###########'], sol: ['RRRRRRDRRUDLDLLRRR'] },
+    '###########'], sol: ['RLRLRLRRLLRL', 'RRRRRRDDLRRR'] },
 
   // the gem lies in the laser lane: box the beam first
-  '3-5': { steps: 20, par: 0, goal: 16, rule: 'gem', map: [
+  '3-5': { steps: 20, par: 1, goal: 14, rule: 'gem', map: [
     '##########',
     '#@......##',
     '###o###.##',
     '#>..*..%##',
-    '##########'], sol: ['RRDURRRRDDLLLRRR'] },
+    '##########'], sol: ['RLRLRRDUDUDUDU', 'RRRRRRDDLLLRRR'] },
 
   // the past changes: once you hold plate a, your old echo walks further than it did when it was recorded
-  '4-1': { steps: 18, par: 1, goal: 12, map: [
+  '4-1': { steps: 18, par: 2, goal: 11, map: [
     '############',
     '#@...A...b##',
     '#.##########',
     '#a...*...B%#',
-    '############'], sol: ['RRRRRRRR', 'UDDRRRRRRRRR'] },
+    '############'], sol: ['RRRRRRRRRLL', 'DUDDUUDUDUD', 'DDRRRRRRRRR'] },
 
-  '4-2': { steps: 20, par: 2, goal: 17, map: [
+  '4-2': { steps: 20, par: 2, goal: 14, map: [
     '############',
     '#@........a#',
     '#.#######o##',
     '#.#######.##',
     '#....A.*%.<#',
-    '############'], sol: ['RRRRRRRRDD', 'RRRRRRRRR', 'UUUUUUUDDDRRRRRRR'] },
+    '############'], sol: ['RRRRRRRRWRLDUD', 'RRRRRRRRDDUUDU', 'UUUUDDDRRRRRRR'] },
 
   // everyone must stand on the exit: hold the door open by standing in it while the plate-holder comes through
-  '4-3': { steps: 16, par: 1, goal: 14, max: 1, rule: 'all', map: [
+  '4-3': { steps: 16, par: 1, goal: 11, max: 1, rule: 'all', map: [
     '##########',
     '#@.a..A.%#',
     '#.....####',
     '##*#######',
-    '##########'], sol: ['RRWWWWWWWRRRRR', 'DRDURRURRWWRRW'] },
+    '##########'], sol: ['DURRRRRWRR', 'DRDUURRRRRR'] },
 
   // record an echo that only bumps at door B; once you flip B open from below, yesterday walks on to the plate
   '4-4': { steps: 15, par: 1, goal: 13, max: 1, map: [
@@ -171,12 +173,12 @@ export const LEVELS = {
     '###########'], sol: ['RRRRRRR', 'DDRRWWWRRRRRR'] },
 
   // your echo breaks the bridge on its way to the plate; push the box into the hole to follow
-  '4-5': { steps: 18, par: 1, goal: 15, max: 1, rule: 'gem', map: [
+  '4-5': { steps: 18, par: 1, goal: 11, max: 1, rule: 'gem', map: [
     '##########',
     '#*.@.=.a.#',
     '####.o.#A#',
     '####...#%#',
-    '##########'], sol: ['RRRR', 'LLRRRDDRUURRRDD'] },
+    '##########'], sol: ['LLRRRRRRWLD', 'LLRRRRRRRDD'] },
 
   // ---- chapter 5: splicing yesterday's tape ----
   // the tape holds the plate, then its last step walks into the pit: cut that step

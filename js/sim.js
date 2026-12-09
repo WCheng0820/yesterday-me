@@ -179,8 +179,9 @@ export function step(L, prev, actions) {
       if (me.alive && cells.some(([x, y]) => x === me.x && y === me.y)) st.dead ||= { who: i, why: 'seen' };
     }
   }
-  if (L.gem && st.actors.some(a => a.alive && a.x === L.gem[0] && a.y === L.gem[1])) st.gem = true;
   const me = st.actors[st.actors.length - 1];
+  // only the live you can pick up the gem; echoes walk over it
+  if (L.gem && me.alive && me.x === L.gem[0] && me.y === L.gem[1]) st.gem = true;
   st.win = !st.dead && me.alive && me.x === L.exit[0] && me.y === L.exit[1]
     && (L.rule !== 'gem' || st.gem)
     && (L.rule !== 'all' || st.actors.every(a => a.alive && a.x === L.exit[0] && a.y === L.exit[1]));
@@ -268,5 +269,6 @@ export function mirror(level) {
     map: level.map.map(r => [...r.padEnd(w, '#')].reverse().map(c => flip[c] || c).join('')),
     sol: level.sol.map(lr),
     ...(level.tapes ? { tapes: level.tapes.map(lr) } : {}),
+    ...(level.tut ? { tut: level.tut.map(lr) } : {}),
   };
 }

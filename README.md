@@ -3,7 +3,7 @@
 A time-loop co-op puzzle game that runs in the browser. Every round is recorded, and next round your past self (an "echo") replays exactly what you did. To clear a room, you need to work alongside up to 4 of your past selves. Get the timing wrong and an echo walks into a laser: that's a paradox, and the round resets.
 
 - 3D rooms with a fixed camera, controlled with up/down/left/right moves
-- 46 rooms over 10 chapters (5 per chapter, 3 in the two combination chapters 7 and 10), each worth 3 stars: clear the room, finish the winning round within the room's step goal, and collect the gem
+- 46 rooms over 10 chapters (5 per chapter, 3 in the two combination chapters 7 and 10), each worth 3 stars: clear the room, finish the winning round within the room's step goal, and collect the gem. The step goal is the fewest steps the winning round can take when your echoes do as much of the work as possible (found by searching every way of recording them), and only you can pick up the gem, not an echo
 - Mechanics built around meeting your past self:
   - **Toggle switches** (from chapter 2): a square switch flips its door every time someone or a box steps on it, and the door stays that way. Two arrivals at the same moment cancel out, so you count the flips: odd means open.
   - **Crumbling floor** (from chapter 2): cracked tiles hold once. After someone has stood on one and left, it falls into a pit, unless the next person steps on in the same moment (walking right on an echo's heels). A box fills the hole.

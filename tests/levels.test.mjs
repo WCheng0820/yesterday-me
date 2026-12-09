@@ -17,6 +17,7 @@ function check(id, lv) {
     if (!last && end.win) errs.push(`round ${r + 1} already wins`);
     if (!last) echoes.push(round.padEnd(lv.steps, 'W'));
   });
+  if (lv.tut) { const e = levelTapes(lv, true); lv.tut.forEach((round, r) => { const end = runRound(L, e, round).at(-1); if (r === lv.tut.length - 1 ? !end.win : end.dead || end.win) errs.push(`tutorial round ${r + 1} fails`); e.push(round.padEnd(lv.steps, 'W')); }); }
   const own = lv.sol.length - 1, max = lv.max ?? MAX_ECHOES;
   if (own !== lv.par) errs.push(`solution records ${own} echoes but par is ${lv.par}`);
   if (locked + own > max) errs.push(`${locked + own} echoes in the room, max is ${max}`);

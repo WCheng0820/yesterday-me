@@ -104,7 +104,8 @@ function goalCell(g, P, st) {
 
 // follow this round's reference solution from where you are; off = you left it (undo gets you back)
 function makePlan(s, P) {
-  const sol = P.def.sol[P.echoes.length - P.locked];
+  // the coach follows the room's tutorial route when it has one (the reference solution may be the cleverer star route)
+  const sol = (P.def.tut || P.def.sol)[P.echoes.length - P.locked];
   if (!s.route || !sol) return null;
   if (!sol.startsWith(P.mine)) return { off: true };
   const states = api.simulate(sol), me = i => { const a = states[Math.min(i, states.length - 1)].actors.at(-1); return [a.x, a.y]; };
