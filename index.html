@@ -47,7 +47,7 @@
     <section class="deck" aria-label="deck">
       <div class="deck-top">
         <div class="lcd" id="lcd" aria-live="polite"></div>
-        <span class="sandchip" title="sand"><i class="hg" aria-hidden="true"></i><b class="sandN">0</b></span>
+        <button type="button" class="sandchip" data-sand data-i18n-aria="sandMore"><i class="hg" aria-hidden="true"></i><b class="sandN">0</b></button>
       </div>
       <div class="cutbar" id="cutbar" hidden>
         <span class="cut-ic" aria-hidden="true">✂</span><b id="cutN"></b>
@@ -91,7 +91,7 @@
 <div id="shelf" class="shelf" hidden role="dialog" aria-modal="true" aria-labelledby="shelfT">
   <header class="sh-head">
     <h2 id="shelfT"></h2>
-    <span class="sandchip"><i class="hg" aria-hidden="true"></i><b class="sandN">0</b></span>
+    <button type="button" class="sandchip" data-sand data-i18n-aria="sandMore"><i class="hg" aria-hidden="true"></i><b class="sandN">0</b></button>
     <button type="button" class="key" id="shelfX">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14h14L12 5z" class="fill"/><path d="M5 18h14"/></svg>
       <span data-i18n="close"></span></button>
@@ -138,6 +138,9 @@
     <footer class="bk-foot"><button type="button" id="manPrev" aria-label="prev">◀</button><div class="bk-dots" id="manDots"></div><button type="button" id="manNext" aria-label="next">▶</button></footer>
   </div>
 </div>
+
+<!-- time sand: how to earn and spend it, and the last few changes -->
+<div id="sandDlg" class="modal sanddlg" hidden role="dialog" aria-modal="true" aria-labelledby="sandT"></div>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 

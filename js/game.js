@@ -20,10 +20,52 @@ const QR = [15, 25, 40];
 const MODS = ['none', 'tight', 'gemrun'];
 
 const fresh = () => ({ stars: {}, sand: 30, theme: 'toy', themes: { toy: 1 }, login: { last: '', streak: 0, claimed: '' }, maxStreak: 0,
-  daily: null, stats: { clears: 0, paradox: 0, pushes: 0, echoes: 0 }, sound: true, music: true, musicVol: 0.6, seen: Date.now(), last: '1-1', tut: {} });
+  daily: null, stats: { clears: 0, paradox: 0, pushes: 0, echoes: 0 }, sound: true, music: true, musicVol: 0.6, seen: Date.now(), last: '1-1', tut: {}, sandLog: [] });
 let S = fresh();
 let changed = () => {}, dailyCb = null;
 const mark = () => { changed(); badges(); };
+
+/* ---------- time sand ---------- */
+// every gain and spend goes through addSand: it keeps the last few changes and shows "+N reason" at the counter
+let sandShown = null, sandRaf = 0;
+function addSand(n, why, vars) {
+  if (!n) return;
+  const from = S.sand; S.sand += n;
+  S.sandLog = [{ n, r: why, v: vars || null, at: Date.now() }, ...(S.sandLog || [])].slice(0, 10);
+  sandFx(from, n, t('sr.' + why, vars || {}));
+}
+function sandFx(from, n, label) {
+  const t0 = performance.now();
+  cancelAnimationFrame(sandRaf); sandShown = from;
+  const roll = now => {
+    const k = Math.min(1, (now - t0) / 700); sandShown = Math.round(from + n * (1 - (1 - k) ** 3));
+    for (const el of document.querySelectorAll('.sandN')) el.textContent = sandShown;
+    if (k < 1) sandRaf = requestAnimationFrame(roll); else sandShown = null;
+  };
+  sandRaf = requestAnimationFrame(roll);
+  for (const chip of document.querySelectorAll('.sandchip')) {
+    if (!chip.offsetParent) continue;
+    chip.classList.remove('up', 'down'); void chip.offsetWidth; chip.classList.add(n > 0 ? 'up' : 'down');
+    const f = document.createElement('span'); f.className = 'sandfx ' + (n > 0 ? 'up' : 'down');
+    const b = document.createElement('b'); b.textContent = (n > 0 ? '+' : '−') + Math.abs(n);
+    const s = document.createElement('small'); s.textContent = label;
+    f.append(b, s); chip.append(f); setTimeout(() => f.remove(), 2000);
+  }
+}
+const sandOpen = () => !$('#sandDlg').hidden;
+function openSand() {
+  const two = v => String(v).padStart(2, '0'), today = new Date().toDateString();
+  const when = at => { const d = new Date(at); return (d.toDateString() === today ? '' : (d.getMonth() + 1) + '/' + d.getDate() + ' ') + two(d.getHours()) + ':' + two(d.getMinutes()); };
+  const log = S.sandLog || [];
+  $('#sandDlg').innerHTML = `<div class="card sandcard">
+    <h2 id="sandT"><i class="hg" aria-hidden="true"></i>${esc(t('sand'))} <b>${S.sand}</b></h2>
+    <h3>${esc(t('sd.earn'))}</h3><ul class="sd-rules">${['star', 'daily', 'login', 'quest', 'chest'].map(k => `<li>${esc(t('sd.' + k))}</li>`).join('')}</ul>
+    <h3>${esc(t('sd.spend'))}</h3><ul class="sd-rules"><li>${esc(t('sd.hint', { n: HINT_COST }))}</li></ul>
+    <h3>${esc(t('sd.log'))}</h3>${log.length ? `<ol class="sd-log">${log.map(e => `<li><span>${esc(t('sr.' + e.r, e.v || {}))}</span><time>${when(e.at)}</time><b class="${e.n > 0 ? 'up' : 'down'}">${e.n > 0 ? '+' : '−'}${Math.abs(e.n)}</b></li>`).join('')}</ol>` : `<p class="muted">${esc(t('sd.none'))}</p>`}
+    <div class="row"><button type="button" class="pri" data-x>${esc(t('gDone'))}</button></div></div>`;
+  $('#sandDlg').hidden = false; sfx('ui'); $('#sandDlg [data-x]').focus({ preventScroll: true });
+}
+function closeSand() { $('#sandDlg').hidden = true; }
 
 /* ---------- sound ---------- */
 let ac = null;
@@ -155,7 +197,7 @@ function paths() {
 }
 
 function act(a) {
-  if (!P || P.busy || !$('#modal').hidden || !$('#shelf').hidden || Manual.isOpen()) return;
+  if (!P || P.busy || !$('#modal').hidden || !$('#shelf').hidden || Manual.isOpen() || sandOpen()) return;
   if (P.cut) { toast(t('cutHelp')); return; }
   if (P.mine.length >= P.def.steps) return;
   const prev = last();
@@ -252,7 +294,7 @@ function hint() {
   const tapes = [...levelTapes(P.def, true), ...sol.slice(0, i)];
   const st = runRound(P.L, tapes, sol[i]);
   P.hint = { i: P.echoes.length, pts: st.map(s => { const a = s.actors[s.actors.length - 1]; return [a.x, a.y]; }) };
-  S.sand -= HINT_COST; paths(); mark();
+  addSand(-HINT_COST, 'hint'); paths(); mark();
   const edits = (P.def.edits || []).map(([e, k, c]) => t('hintEdit', { e: e + 1, c: c + 1, k: t('tool.' + k) }));
   toast(t('hintShown'), edits.length ? edits.join('；') : i > 0 ? t('hintWarn') : '');
 }
@@ -262,20 +304,19 @@ function win(st) {
   Guide.emit('win');
   // stars: 1 for clearing, +1 if the winning round took no more than the step goal, +1 for the gem
   const ech = P.echoes.length - P.locked, steps = P.mine.length, fast = steps <= P.def.goal, stars = 1 + (fast ? 1 : 0) + (st.gem ? 1 : 0);
-  let gain = 0, rank = '';
+  const gains = []; let rank = ''; // [sand, reason line] for the card
   if (P.daily) {
     const score = ech * 100 + steps, d = S.daily;
     if (!d.best || score < d.best.score) d.best = { score, ech, steps };
-    if (!d.done) { d.done = true; gain = 30; bump('daily'); }
+    if (!d.done) { d.done = true; addSand(30, 'daily'); gains.push([30, t('sr.daily')]); bump('daily'); }
     dailyCb && dailyCb({ date: d.date, score: d.best.score, ech: d.best.ech, steps: d.best.steps });
     rank = t('best', { e: d.best.ech, s: d.best.steps });
   } else {
     const old = S.stars[P.id] || 0;
-    if (stars > old) { gain = (stars - old) * 10; S.stars[P.id] = stars; }
+    if (stars > old) { const k = stars - old; addSand(k * 10, 'star', { k }); gains.push([k * 10, t('sr.star', { k })]); S.stars[P.id] = stars; }
     S.stats.clears++; bump('clear'); bump('stars', stars);
     if (fast) bump('par');
   }
-  S.sand += gain;
   checkUnlocks(); mark();
   const nextId = ORDER[ORDER.indexOf(P.id) + 1];
   const star = on => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2 6.3 20.3l1.2-6.4L2.8 9.5l6.4-.8z"/></svg>`;
@@ -283,7 +324,7 @@ function win(st) {
   m.innerHTML = `<div class="card"><h2>${t(P.daily ? 'dailyClear' : 'clear')}</h2>
     <div class="stars">${[1, 2, 3].map(i => star(i <= stars)).join('')}</div>
     <ul class="res">${P.daily ? `<li>${t('echoUsed', { n: ech, m: P.def.par })}</li>` : `<li>${t(fast ? 'stepOk' : 'stepMiss', { n: steps, m: P.def.goal })}</li>`}<li>${t(st.gem ? 'gemGot' : 'gemMiss')}</li>
-    ${gain ? `<li class="gain">${t('sandN', { n: '+' + gain })}</li>` : ''}${rank ? `<li>${rank}</li>` : ''}</ul>
+    ${gains.map(([n, why]) => `<li class="gain">${esc(why)} ${t('sandN', { n: '+' + n })}</li>`).join('')}${rank ? `<li>${rank}</li>` : ''}</ul>
     <div class="row"><button data-m="${P.daily ? 'today' : 'levels'}">${t(P.daily ? 'tab.today' : 'toLevels')}</button><button data-m="retry">${t('retry')}</button>
     ${P.daily ? '' : nextId ? `<button class="pri" data-m="next">${t('next')}</button>` : `<p>${t('allDone')}</p>`}</div></div>`;
   m.hidden = false; (m.querySelector('[data-m="next"]') || m.querySelector('[data-m="retry"]'))?.focus({ preventScroll: true }); // Enter goes on to the next room
@@ -438,13 +479,13 @@ $('#front').addEventListener('click', e => {
   if (a === 'lv') { startLevel(b.dataset.id); return; }
   if (a === 'daily') { startLevel(null, true); return; }
   if (a === 'login' && S.login.claimed !== d.date) {
-    const r = LOGIN[(S.login.streak - 1) % 7]; S.sand += r; S.login.claimed = d.date;
-    S.maxStreak = Math.max(S.maxStreak, S.login.streak); toast(t('claimLogin'), t('sandN', { n: '+' + r })); checkUnlocks();
-  } else if (a === 'claim' && d.q[i].done && !d.q[i].got) { d.q[i].got = true; S.sand += QR[d.q[i].tier]; }
+    const r = LOGIN[(S.login.streak - 1) % 7]; addSand(r, 'login', { d: (S.login.streak - 1) % 7 + 1 }); S.login.claimed = d.date;
+    S.maxStreak = Math.max(S.maxStreak, S.login.streak); checkUnlocks();
+  } else if (a === 'claim' && d.q[i].done && !d.q[i].got) { d.q[i].got = true; addSand(QR[d.q[i].tier], 'quest'); }
   else if (a === 'reroll' && d.rr > 0) {
     const used = d.q.map(q => q.k), keys = Object.keys(QN).filter(k => !used.includes(k));
     d.q[i] = mkQuest(keys[Math.floor(Math.random() * keys.length)], Math.floor(Math.random() * 3)); d.rr--;
-  } else if (a === 'chest' && !d.chest) { d.chest = 40 + Math.floor(Math.random() * 41); S.sand += d.chest; toast(t('chestOpen'), t('sandN', { n: '+' + d.chest })); }
+  } else if (a === 'chest' && !d.chest) { d.chest = 40 + Math.floor(Math.random() * 41); addSand(d.chest, 'chest'); }
   mark(); renderSheet();
 });
 $('#themes').addEventListener('click', e => {
@@ -459,13 +500,15 @@ $('#musicVol').addEventListener('change', () => mark());
 // browsers only start audio after the player does something
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => Music.unlock(), true);
 $('#shelfX').addEventListener('click', () => { closeSheet(); sfx('ui'); });
+for (const b of document.querySelectorAll('[data-sand]')) b.addEventListener('click', openSand);
+$('#sandDlg').addEventListener('click', e => { if (e.target.id === 'sandDlg' || e.target.closest('[data-x]')) { closeSand(); sfx('ui'); } });
 for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => openSheet(b.dataset.open));
 
 function badges() {
   if (!S.daily) return;
   const d = S.daily, n = (S.login.claimed !== d.date ? 1 : 0) + d.q.filter(q => q.done && !q.got).length + (!d.done ? 1 : 0);
   const el = $('#bdg-today'); el.hidden = !n; el.textContent = n;
-  for (const el of document.querySelectorAll('.sandN')) el.textContent = S.sand;
+  if (sandShown === null) for (const el of document.querySelectorAll('.sandN')) el.textContent = S.sand; // not while it rolls
 }
 function updCD() {
   const el = $('#cd'); if (!el) return;
@@ -480,6 +523,7 @@ function press(a) { act(a); clearInterval(hold); hold = setInterval(() => act(a)
 const release = () => { clearInterval(hold); hold = null; };
 window.addEventListener('keydown', e => {
   if (e.target.closest?.('input,select,textarea') || !$('#auth').hidden || Manual.isOpen()) return;
+  if (sandOpen()) { if (e.key === 'Escape') closeSand(); return; }
   if (e.key === 'Escape') { if (!$('#shelf').hidden) closeSheet(); else if (P && P.cut) setCut(false); return; }
   if ((e.key === 'c' || e.key === 'C') && P && (P.def.cuts || 0) > 0 && $('#shelf').hidden) { setCut(!P.cut); return; }
   if (!$('#shelf').hidden) return;

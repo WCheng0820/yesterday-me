@@ -52,7 +52,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .tip::before{content:"";position:absolute;left:50%;top:-8px;width:54px;height:14px;margin-left:-27px;background:color-mix(in srgb,var(--panel) 60%,transparent);border:1px solid var(--line);transform:rotate(2deg)}.banner{position:absolute;z-index:3;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--panel);border:2px solid var(--acc);border-radius:var(--r);padding:16px 24px;
   text-align:center;box-shadow:var(--sh);animation:popc .25s ease-out;pointer-events:none;max-width:calc(100% - 28px)}
 .banner b{display:block;font:400 34px/1.1 var(--disp);color:var(--acc)}
-.tip[hidden],.banner[hidden],.modal[hidden],.auth[hidden],.note[hidden],.shelf[hidden],.sh-body[hidden],.badge[hidden]{display:none}
+.tip[hidden],.banner[hidden],.modal[hidden],.sanddlg[hidden],.auth[hidden],.note[hidden],.shelf[hidden],.sh-body[hidden],.badge[hidden]{display:none}
 
 /* ---------- the deck (bottom) ---------- */
 .dock{position:absolute;z-index:2;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(880px,calc(100% - 20px));
@@ -74,6 +74,27 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @keyframes blink{50%{opacity:.35}}
 .sandchip{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-weight:700;padding:4px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel)}
 .hg{width:12px;height:16px;background:var(--acc2);clip-path:polygon(0 0,100% 0,60% 50%,100% 100%,0 100%,40% 50%)}
+/* the sand counter is a button: it opens the sand card, and flashes / floats "+N reason" when sand changes */
+button.sandchip{position:relative;min-height:0;min-width:0;box-shadow:none;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.sandchip.up{animation:sandUp .8s ease-out}.sandchip.down{animation:sandDown .8s ease-out}
+@keyframes sandUp{30%{background:color-mix(in srgb,#2fa84f 30%,var(--panel));transform:scale(1.12)}}
+@keyframes sandDown{30%{background:color-mix(in srgb,var(--red) 30%,var(--panel));transform:scale(1.12)}}
+.sandfx{position:absolute;right:0;bottom:calc(100% + 6px);z-index:6;display:flex;flex-direction:column;align-items:flex-end;gap:2px;pointer-events:none;white-space:nowrap;animation:sandFloat 2s ease-out forwards}
+.sh-head .sandfx{bottom:auto;top:calc(100% + 6px);animation-name:sandSink}
+.sandfx b{font:700 22px/1 var(--mono,monospace);text-shadow:0 1px 0 var(--panel),0 0 6px var(--panel)}
+.sandfx.up b{color:#2fa84f}.sandfx.down b{color:var(--red)}
+.sandfx small{background:var(--panel);color:var(--ink);border:1.5px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px;font-weight:700;box-shadow:var(--sh)}
+@keyframes sandFloat{0%{opacity:0;transform:translateY(8px)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+@keyframes sandSink{0%{opacity:0;transform:translateY(-8px)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(10px)}}
+.sanddlg{position:fixed;z-index:12}
+.card.sandcard{text-align:left;max-width:440px;max-height:calc(100dvh - 32px);overflow:auto}
+.sandcard h2{display:flex;align-items:center;gap:10px;font-size:30px}.sandcard h2 .hg{width:16px;height:22px}.sandcard h2 b{margin-left:auto;font:700 26px var(--mono,monospace)}
+.sandcard h3{margin:14px 0 6px;font-size:15px}
+.sd-rules{margin:0;padding-left:20px;color:var(--soft)}.sd-rules li{margin:3px 0}
+.sd-log{list-style:none;margin:0;padding:0}.sd-log li{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.sd-log span{flex:1}.sd-log time{color:var(--soft);font-size:12px}.sd-log b{min-width:44px;text-align:right;font-family:var(--mono,monospace)}
+.sd-log b.up{color:#2fa84f}.sd-log b.down{color:var(--red)}
+.sandcard .row{margin-top:16px;justify-content:flex-end}
 
 .window{margin:8px 0 10px;padding:6px 8px;border-radius:10px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));box-shadow:inset 0 2px 5px rgba(0,0,0,.18)}
 .tracks{display:flex;flex-direction:column;gap:4px}
