@@ -1,5 +1,7 @@
 # 昨日的我 · Yesterday Me
 
+**▶ [Play it in your browser](https://wcheng0820.github.io/yesterday-me/)**
+
 A time-loop co-op puzzle game that runs in the browser. Every round is recorded, and next round your past self (an "echo") replays exactly what you did. To clear a room, you need to work alongside up to 4 of your past selves. Get the timing wrong and an echo walks into a laser: that's a paradox, and the round resets.
 
 - 3D rooms with a fixed camera, controlled with up/down/left/right moves
