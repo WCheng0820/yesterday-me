@@ -355,25 +355,24 @@ function fitView() {
 function showTip(s) { const el = $('#tip'); el.textContent = s || ''; el.hidden = !s; fitView(); }
 
 /* ---------- panels ---------- */
-// 'front' = the shelf of tapes with today's shelf at the bottom; 'back' = the rear panel (settings)
+// one panel, three views: 'levels' = the tape shelf, 'today' = daily challenge + rewards, 'back' = settings (rear panel)
 let sheet = '';
 function openSheet(k) {
-  sheet = k === 'settings' ? 'back' : 'front';
-  $('#shelf').hidden = false; renderSheet(); sfx('ui'); Music.mode('menu');
+  sheet = k === 'settings' ? 'back' : k === 'today' ? 'today' : 'levels';
+  $('#shelf').hidden = false; $('#front').scrollTop = 0; renderSheet(); sfx('ui'); Music.mode('menu');
   $('#shelfX').focus({ preventScroll: true });
-  if (k === 'today') $('#todayShelf')?.scrollIntoView({ block: 'start' });
-  else if (sheet === 'front') $('#front .tape.cur')?.scrollIntoView({ block: 'center' });
+  if (sheet === 'levels') $('#front .tape.cur')?.scrollIntoView({ block: 'center' });
 }
 function closeSheet() { sheet = ''; $('#shelf').hidden = true; Music.mode('level'); }
 function renderSheet() {
   if (!sheet) return;
   const back = sheet === 'back';
-  $('#shelfT').textContent = t(back ? 'backT' : 'shelfT');
-  $('#flipL').textContent = t(back ? 'toFront' : 'backT');
+  $('#shelfT').textContent = t(back ? 'settings' : sheet === 'today' ? 'tab.today' : 'shelfT');
   $('#shelf').classList.toggle('flipped', back);
+  $('#shelf .sandchip').style.display = sheet === 'levels' ? 'none' : ''; // the shelf is only for picking a room
   $('#front').hidden = back; $('#back').hidden = !back;
   if (back) settingsRender();
-  else { const y = $('#front').scrollTop; $('#front').innerHTML = shelvesHTML() + todayHTML(); $('#front').scrollTop = y; }
+  else { const y = $('#front').scrollTop; $('#front').innerHTML = sheet === 'today' ? todayHTML() : shelvesHTML(); $('#front').scrollTop = y; }
   updCD();
 }
 
@@ -460,7 +459,6 @@ $('#musicVol').addEventListener('change', () => mark());
 // browsers only start audio after the player does something
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => Music.unlock(), true);
 $('#shelfX').addEventListener('click', () => { closeSheet(); sfx('ui'); });
-$('#bFlip').addEventListener('click', () => { sheet = sheet === 'back' ? 'front' : 'back'; sfx('ui'); renderSheet(); });
 for (const b of document.querySelectorAll('[data-open]')) b.addEventListener('click', () => openSheet(b.dataset.open));
 
 function badges() {
@@ -485,6 +483,7 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!$('#shelf').hidden) closeSheet(); else if (P && P.cut) setCut(false); return; }
   if ((e.key === 'c' || e.key === 'C') && P && (P.def.cuts || 0) > 0 && $('#shelf').hidden) { setCut(!P.cut); return; }
   if (!$('#shelf').hidden) return;
+  if ((e.key === 'o' || e.key === 'O') && $('#modal').hidden && !Manual.isOpen()) { openSheet('settings'); return; }
   if (e.repeat) { if (KEYS[e.key]) e.preventDefault(); return; }
   if (KEYS[e.key]) { e.preventDefault(); press(KEYS[e.key]); }
   else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); undo(); }
@@ -519,7 +518,7 @@ $('#tracks').addEventListener('click', e => {
   if (cell && P && P.cut) spliceAt(+cell.closest('.trk').dataset.e, +cell.dataset.c);
 });
 $('#bCut').addEventListener('click', () => setCut(!P.cut));
-for (const id of ['#bManual', '#bManual2', '#bManual3']) $(id).addEventListener('click', () => Manual.open());
+for (const id of ['#bManual', '#bManual3']) $(id).addEventListener('click', () => Manual.open());
 $('#bTutReset').addEventListener('click', () => {
   Guide.reset(); sfx('ui'); closeSheet();
   toast(t('tutResetDone'));

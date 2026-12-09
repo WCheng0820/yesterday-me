@@ -39,6 +39,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .lvname{font-weight:700;color:var(--soft);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* top-right corner buttons: today + settings */
+.corner{position:absolute;z-index:2;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px}
+.cbtn{position:relative;width:50px;height:50px;min-height:50px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--panel);color:var(--ink);border:1.5px solid var(--line);box-shadow:var(--sh)}
+.cbtn svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cbtn svg .fill{fill:currentColor;stroke:none}
+.sticker{max-width:calc(100% - 152px)}
+
 /* tip = a note taped above the deck; absolutely placed so it never changes the dock's size */
 .tip{position:absolute;left:14px;bottom:calc(100% + 10px);width:max-content;max-width:min(560px,calc(100% - 28px));background:color-mix(in srgb,var(--acc2) 22%,var(--panel));
   border:1.5px solid var(--line);border-radius:4px;padding:10px 16px;box-shadow:var(--sh);pointer-events:none;transform:rotate(-.6deg)}
@@ -247,7 +254,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 /* ---------- coach (first-time guidance) ---------- */
 .coach{position:fixed;inset:0;z-index:25;pointer-events:none}
 .coach[hidden],.manual[hidden],.coach [hidden]{display:none}
-.manual:not([hidden]) ~ .coach,.coach:has(~ .manual:not([hidden])){display:none}
+.manual:not([hidden]) ~ .coach,.coach:has(~ .manual:not([hidden])),.shelf:not([hidden]) ~ .coach{display:none}
 /* reading steps: only the deck dims, around the ringed target */
 .coach-dim{position:fixed;overflow:hidden;border-radius:18px;background:rgba(10,12,24,.42)}
 .coach-dim:has(.coach-hole:not([hidden])){background:none}

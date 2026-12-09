@@ -306,7 +306,7 @@ const SPLICE = {
     cutDoneBtn: '完成', cutDone: '已剪辑：影子 {e} 第 {c} 格（{k}）', noCuts: '剪辑次数用完了。撤销可以拿回一刀', cutNothing: '还没有剪辑',
     cutNone: '没有可以剪辑的录像带', lockedTape: '这是昨天留下的录像带，不能删掉，只能剪辑', hintEdit: '剪辑：影子 {e} 第 {c} 格 {k}', trkY: '昨{n}',
     ctl5: '✂ 剪辑（C 键）：点影子轨道的一格，剪掉它或插入等待；剪辑模式下「撤销」撤回上一刀',
-    ctl6: '标着 ⏸ 的影子正被你看见，下一步会暂停（只在部分房间）',
+    ctl6: '标着 ⏸ 的影子正被你看见，下一步会暂停（只在部分房间）', ctl7: 'O 键：打开设置',
   },
   'zh-TW': {
     ch5: '剪輯錄影帶', ch6: '被看見的影子', ch7: '剪輯與注視', ch8: '別被昨天看見', ch9: '倒帶', ch10: '終章',
@@ -321,7 +321,7 @@ const SPLICE = {
     cutDoneBtn: '完成', cutDone: '已剪輯：影子 {e} 第 {c} 格（{k}）', noCuts: '剪輯次數用完了。復原可以拿回一刀', cutNothing: '還沒有剪輯',
     cutNone: '沒有可以剪輯的錄影帶', lockedTape: '這是昨天留下的錄影帶，不能刪掉，只能剪輯', hintEdit: '剪輯：影子 {e} 第 {c} 格 {k}', trkY: '昨{n}',
     ctl5: '✂ 剪輯（C 鍵）：點影子軌道的一格，剪掉它或插入等待；剪輯模式下「復原」撤回上一刀',
-    ctl6: '標著 ⏸ 的影子正被你看見，下一步會暫停（只在部分房間）',
+    ctl6: '標著 ⏸ 的影子正被你看見，下一步會暫停（只在部分房間）', ctl7: 'O 鍵：打開設定',
   },
   en: {
     ch5: 'Splicing tape', ch6: 'Watched echoes', ch7: 'Splice and watch', ch8: "Don't let yesterday see you", ch9: 'Rewind', ch10: 'Finale',
@@ -336,7 +336,7 @@ const SPLICE = {
     cutDoneBtn: 'Done', cutDone: 'Spliced echo {e}, cell {c} ({k})', noCuts: 'No splices left. Undo gives one back', cutNothing: 'Nothing spliced yet',
     cutNone: 'No tape to splice', lockedTape: "This is yesterday's tape: it can't be erased, only spliced", hintEdit: 'Splice echo {e} cell {c}: {k}', trkY: 'Y{n}',
     ctl5: '✂ Splice (C): click a cell on an echo tape to cut it or insert a wait; in splice mode Undo takes back the last splice',
-    ctl6: 'An echo marked ⏸ is in your sight and will pause next step (some rooms only)',
+    ctl6: 'An echo marked ⏸ is in your sight and will pause next step (some rooms only)', ctl7: 'O: open settings',
   },
   ja: {
     ch5: 'テープ編集', ch6: '見られる影', ch7: '編集と視線', ch8: '昨日に見られるな', ch9: '巻き戻し', ch10: '終章',
@@ -351,7 +351,7 @@ const SPLICE = {
     cutDoneBtn: '完了', cutDone: '影 {e} の {c} マス目を編集（{k}）', noCuts: '編集回数がありません。元に戻すと 1 回分戻ります', cutNothing: 'まだ編集していません',
     cutNone: '編集できるテープがありません', lockedTape: '昨日残されたテープです。消せませんが編集できます', hintEdit: '影 {e} の {c} マス目：{k}', trkY: '昨{n}',
     ctl5: '✂ 編集（C キー）：影のトラックのマスを切るか待機を挿入。編集モードでは「元に戻す」で直前の編集を取り消し',
-    ctl6: '⏸ の付いた影はあなたに見られていて、次の一歩で止まります（一部の部屋）',
+    ctl6: '⏸ の付いた影はあなたに見られていて、次の一歩で止まります（一部の部屋）', ctl7: 'O キー：設定を開く',
   },
   ko: {
     ch5: '테이프 편집', ch6: '보이는 그림자', ch7: '편집과 시선', ch8: '어제에게 들키지 마', ch9: '되감기', ch10: '마지막 장',
@@ -366,7 +366,7 @@ const SPLICE = {
     cutDoneBtn: '완료', cutDone: '그림자 {e}의 {c}번째 칸 편집 ({k})', noCuts: '편집 횟수를 다 썼어요. 되돌리면 한 번 돌아와요', cutNothing: '아직 편집하지 않았어요',
     cutNone: '편집할 테이프가 없어요', lockedTape: '어제 남겨진 테이프예요. 지울 수 없고 편집만 할 수 있어요', hintEdit: '그림자 {e}의 {c}번째 칸: {k}', trkY: '어{n}',
     ctl5: '✂ 편집 (C 키): 그림자 트랙의 칸을 잘라 내거나 대기를 넣어요. 편집 모드에서 「되돌리기」는 마지막 편집을 취소',
-    ctl6: '⏸ 표시가 있는 그림자는 내가 보고 있어서 다음 걸음에 멈춰요(일부 방)',
+    ctl6: '⏸ 표시가 있는 그림자는 내가 보고 있어서 다음 걸음에 멈춰요(일부 방)', ctl7: 'O 키: 설정 열기',
   },
   ms: {
     ch5: 'Sunting pita', ch6: 'Bayang yang dilihat', ch7: 'Sunting dan lihat', ch8: 'Jangan dilihat semalam', ch9: 'Putar balik', ch10: 'Penamat',
@@ -381,7 +381,7 @@ const SPLICE = {
     cutDoneBtn: 'Siap', cutDone: 'Bayang {e} petak {c} disunting ({k})', noCuts: 'Tiada suntingan lagi. Buat asal memulangkan satu', cutNothing: 'Belum ada suntingan',
     cutNone: 'Tiada pita untuk disunting', lockedTape: 'Ini pita semalam: tidak boleh dipadam, hanya disunting', hintEdit: 'Sunting bayang {e} petak {c}: {k}', trkY: 'S{n}',
     ctl5: '✂ Sunting (C): klik petak pada trek bayang untuk memotong atau menyisip tunggu; dalam mod sunting, Buat asal membatalkan suntingan terakhir',
-    ctl6: 'Bayang bertanda ⏸ sedang kamu lihat dan akan berhenti pada langkah seterusnya (bilik tertentu sahaja)',
+    ctl6: 'Bayang bertanda ⏸ sedang kamu lihat dan akan berhenti pada langkah seterusnya (bilik tertentu sahaja)', ctl7: 'O: buka tetapan',
   },
 };
 for (const id in SPLICE) Object.assign(DICT[id], SPLICE[id]);

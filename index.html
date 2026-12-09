@@ -23,6 +23,15 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14C9.5 18 6.5 18 4 19.5zM20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg></button>
   </header>
 
+  <!-- top-right corner: today (daily challenge + rewards) and settings, one click from the main screen -->
+  <nav class="corner" aria-label="menu">
+    <button type="button" class="cbtn" id="bToday" data-open="today" data-i18n-aria="tab.today">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><path d="M12 12.6l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" class="fill"/></svg>
+      <span class="badge" id="bdg-today" hidden></span></button>
+    <button type="button" class="cbtn" id="bSettings" data-open="settings" data-i18n-aria="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/><circle cx="12" cy="12" r="6.4"/></svg></button>
+  </nav>
+
   <div id="banner" class="banner" hidden><b></b><span></span></div>
 
   <div class="dock" id="dock">
@@ -51,7 +60,7 @@
       <div class="keys">
         <button type="button" class="key" id="bMenu" data-open="levels">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14h14L12 5z" class="fill"/><path d="M5 18h14"/></svg>
-          <span data-i18n="menu"></span><span class="badge" id="bdg-today" hidden></span></button>
+          <span data-i18n="menu"></span></button>
         <button type="button" class="key" id="bUndo">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6l-7 6 7 6zM20 6l-7 6 7 6z" class="fill"/></svg>
           <span data-i18n="undo"></span></button>
@@ -77,17 +86,12 @@
   <div id="modal" class="modal" hidden></div>
 </div>
 
-<!-- the cassette shelf: front = tapes + today, back = the machine's rear panel (settings) -->
+<!-- one full-screen panel with three views: the tape shelf (level select), today (daily challenge + rewards),
+     and settings drawn as the machine's rear panel. Each view has its own button; there is no flipping between them. -->
 <div id="shelf" class="shelf" hidden role="dialog" aria-modal="true" aria-labelledby="shelfT">
   <header class="sh-head">
     <h2 id="shelfT"></h2>
     <span class="sandchip"><i class="hg" aria-hidden="true"></i><b class="sandN">0</b></span>
-    <button type="button" class="key" id="bManual2">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14C9.5 18 6.5 18 4 19.5zM20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg>
-      <span data-i18n="manual"></span></button>
-    <button type="button" class="key flip" id="bFlip">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>
-      <span id="flipL"></span></button>
     <button type="button" class="key" id="shelfX">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14h14L12 5z" class="fill"/><path d="M5 18h14"/></svg>
       <span data-i18n="close"></span></button>
@@ -108,7 +112,7 @@
       <section class="port"><h3><i class="jack"></i><span data-i18n="tutorial"></span></h3>
         <div class="row left"><button type="button" id="bManual3" data-i18n="manualOpen"></button><button type="button" id="bTutReset" data-i18n="tutReset"></button></div></section>
       <section class="port wide"><h3><i class="jack"></i><span data-i18n="controls"></span></h3>
-        <ul class="how"><li data-i18n="ctl1"></li><li data-i18n="ctl2"></li><li data-i18n="ctl3"></li><li data-i18n="ctl4"></li><li data-i18n="ctl5"></li><li data-i18n="ctl6"></li></ul></section>
+        <ul class="how"><li data-i18n="ctl1"></li><li data-i18n="ctl2"></li><li data-i18n="ctl3"></li><li data-i18n="ctl4"></li><li data-i18n="ctl5"></li><li data-i18n="ctl6"></li><li data-i18n="ctl7"></li></ul></section>
     </div>
   </div>
 </div>
