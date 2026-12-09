@@ -39,12 +39,14 @@ A time-loop co-op puzzle game that runs in the browser. Every round is recorded,
 
 ## Run locally
 
-This is a plain static site with no build step. ES modules need to be served over http:
+This is a plain static site with no build step and no dependencies (Node 20 or newer). ES modules need to be served over http:
 
 ```bash
-npx serve .        # or: python -m http.server
+npm run dev        # serves the game, opens it in your browser and keeps it in step with your edits
 npm test           # replays every room's solution (normal and mirrored) through the real simulation
 ```
+
+`npm run dev` (also `npm start`) uses `http://localhost:5173/`, or the next free port. Saving a `.css` file swaps the styles in place without reloading, so the room you are playing stays as it is; saving anything else reloads the page (progress is kept, it lives in localStorage). Add `-- --no-open` to skip opening the browser.
 
 ## Deploy (GitHub Pages)
 
