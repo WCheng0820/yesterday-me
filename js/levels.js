@@ -384,13 +384,14 @@ export const LEVELS = {
     '#>A.....%##',
     '##########'], sol: ['RRRR', 'DDRRRRRRRDD'] },
 
-  // the echo crosses the plate twice, once each way: stand in the door between the two
-  '9-5': { steps: 18, par: 1, goal: 11, max: 1, map: [
+  // yesterday's tape crosses the plate, rewinds and crosses it again: the doors open twice, so stand in the
+  // first door, take the gem between them, and leave through the second door on the way back
+  '9-5': { steps: 18, par: 0, goal: 15, max: 1, map: [
     '###########',
     '#@..a..~###',
     '#.#########',
     '#.A*A....%#',
-    '###########'], sol: ['RRR', 'UDDRRRRRRRR'] },
+    '###########'], tapes: ['RRRRRR'], sol: ['DDWRWWWWRRRRRRR'] },
 
   // ---- chapter 10: finale ----
   // yesterday walks to the rewind tile and back onto the plate; stay out of its sight both ways
