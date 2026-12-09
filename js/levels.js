@@ -359,11 +359,11 @@ export const LEVELS = {
     '####%###'], sol: ['DDRRRRRUU', 'RRRRRDDLLDD'] },
 
   // in the recording you can only reach two cells; bumps on the way out become real steps on the way back
-  '9-2': { steps: 14, par: 1, goal: 10, max: 1, map: [
+  '9-2': { steps: 14, par: 1, goal: 9, max: 1, map: [
     '##########',
     '###*~.bC%#',
     '#cB.@#####',
-    '##########'], sol: ['RRRU', 'UULRRRUURR'] },
+    '##########'], sol: ['DDDDLLLUU', 'ULRRRUURR'] },
 
   // the echo first holds the plate that lets you out, then rewinds through your door to the far plate
   '9-3': { steps: 16, par: 1, goal: 12, max: 1, map: [
@@ -385,12 +385,12 @@ export const LEVELS = {
     '##########'], sol: ['RRRR', 'DDRRRRRRRDD'] },
 
   // the echo crosses the plate twice, once each way: stand in the door between the two
-  '9-5': { steps: 18, par: 1, goal: 15, max: 1, map: [
+  '9-5': { steps: 18, par: 1, goal: 11, max: 1, map: [
     '###########',
     '#@..a..~###',
     '#.#########',
     '#.A*A....%#',
-    '###########'], sol: ['RRRRRRR', 'DDWRWWWWRRRRRRR'] },
+    '###########'], sol: ['RRR', 'UDDRRRRRRRR'] },
 
   // ---- chapter 10: finale ----
   // yesterday walks to the rewind tile and back onto the plate; stay out of its sight both ways
