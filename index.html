@@ -23,8 +23,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14C9.5 18 6.5 18 4 19.5zM20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg></button>
   </header>
 
-  <!-- top-right corner: today (daily challenge + rewards) and settings, one click from the main screen -->
+  <!-- top-right corner: wardrobe, today (daily challenge + rewards) and settings, one click from the main screen -->
   <nav class="corner" aria-label="menu">
+    <button type="button" class="cbtn" id="bCloset" data-open="closet" data-i18n-aria="closet">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 4 7l1.6 4.2L7.5 10.4V20h9v-9.6l1.9.8L20 7l-5-2.5c-.4 1.4-1.6 2.3-3 2.3s-2.6-.9-3-2.3z"/></svg></button>
     <button type="button" class="cbtn" id="bToday" data-open="today" data-i18n-aria="tab.today">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><path d="M12 12.6l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" class="fill"/></svg>
       <span class="badge" id="bdg-today" hidden></span></button>
@@ -112,7 +114,16 @@
       <section class="port"><h3><i class="jack"></i><span data-i18n="tutorial"></span></h3>
         <div class="row left"><button type="button" id="bManual3" data-i18n="manualOpen"></button><button type="button" id="bTutReset" data-i18n="tutReset"></button></div></section>
       <section class="port wide"><h3><i class="jack"></i><span data-i18n="controls"></span></h3>
-        <ul class="how"><li data-i18n="ctl1"></li><li data-i18n="ctl2"></li><li data-i18n="ctl3"></li><li data-i18n="ctl4"></li><li data-i18n="ctl5"></li><li data-i18n="ctl6"></li><li data-i18n="ctl7"></li></ul></section>
+        <ul class="how"><li data-i18n="ctl1"></li><li data-i18n="ctl2"></li><li data-i18n="ctl3"></li><li data-i18n="ctl4"></li><li data-i18n="ctl5"></li><li data-i18n="ctl6"></li><li data-i18n="ctl7"></li><li data-i18n="ctl8"></li></ul></section>
+    </div>
+  </div>
+  <!-- wardrobe: the character on a turntable, the items in tabs beside it -->
+  <div id="closet" class="sh-body closet" hidden>
+    <div class="cl-stage" id="clStage"><p class="cl-hint" data-i18n="cl.poke"></p></div>
+    <div class="cl-side">
+      <div class="cl-tabs" id="clTabs" role="tablist"></div>
+      <div class="cl-bar" id="clBar" aria-live="polite"></div>
+      <div class="cl-grid" id="clGrid"></div>
     </div>
   </div>
 </div>
@@ -141,6 +152,9 @@
 
 <!-- time sand: how to earn and spend it, and the last few changes -->
 <div id="sandDlg" class="modal sanddlg" hidden role="dialog" aria-modal="true" aria-labelledby="sandT"></div>
+
+<!-- wardrobe: check the outfit before paying for it -->
+<div id="buyDlg" class="modal sanddlg" hidden role="dialog" aria-modal="true" aria-labelledby="buyT"></div>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
 

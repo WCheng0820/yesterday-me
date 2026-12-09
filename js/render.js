@@ -1,5 +1,6 @@
 // Three.js view of a room. It only draws states the simulation hands it; it never decides anything.
 import * as THREE from 'three';
+import { buildPerson, getWorn, animate, react, setIdle, poke } from './wardrobe.js';
 
 const lerp = (a, b, k) => a + (b - a) * k;
 const FACE = { D: 0, U: Math.PI, R: Math.PI / 2, L: -Math.PI / 2 };
@@ -145,18 +146,9 @@ export class Renderer {
     this.resize();
   }
 
+  // every echo wears your outfit (it is you, yesterday), but keeps its own see-through colour
   person(color, ghost) {
-    const th = this.th, g = new THREE.Group();
-    const m = th.mat(color, ghost ? { transparent: true, opacity: th.ghostOp, depthWrite: false, glow: !!th.glowAll, ei: 0.5 } : { glow: !!th.glowAll, ei: 0.25 });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.32, 6, 16), m); body.position.y = 0.42;
-    const eyes = new THREE.MeshBasicMaterial({ color: 0x1c1d21, transparent: ghost, opacity: ghost ? 0.7 : 1 });
-    for (const sx of [-0.09, 0.09]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), eyes); e.position.set(sx, 0.62, 0.2); g.add(e); }
-    body.castShadow = th.shadow && !ghost; g.add(body);
-    if (ghost && (th.edges || th.dashed)) {
-      const lm = th.dashed ? new THREE.LineDashedMaterial({ color: th.edges, dashSize: 0.05, gapSize: 0.04 }) : new THREE.LineBasicMaterial({ color });
-      const l = new THREE.LineSegments(new THREE.EdgesGeometry(body.geometry, 25), lm); l.computeLineDistances(); body.add(l);
-    }
-    g.userData.mat = m;
+    const g = buildPerson(this.th, color, ghost, getWorn().look);
     this.scene.add(g); return g;
   }
 
@@ -164,7 +156,24 @@ export class Renderer {
   setActors(n) {
     for (const a of this.actors) this.scene.remove(a);
     this.actors = [];
-    for (let i = 0; i < n; i++) this.actors.push(this.person(i === n - 1 ? this.th.me : this.th.echoes[i % 4], i !== n - 1));
+    for (let i = 0; i < n; i++) this.actors.push(this.person(i === n - 1 ? getWorn().color ?? this.th.me : this.th.echoes[i % 4], i !== n - 1));
+  }
+
+  // faces and little moves: i < 0 counts from the end (-1 = you)
+  react(i, r) { react(this.actors.at(i), r); }
+  // stagger: seconds between one actor starting and the next, so a crowd doesn't move in lockstep
+  reactAll(r) { this.actors.forEach((g, i) => { if (g.visible) react(g, { ...r, delay: (r.stagger || 0) * (this.actors.length - 1 - i) }); }); }
+  poke(i) { return poke(this.actors.at(i)); }
+  setIdle(i, face) { setIdle(this.actors.at(i), face); }
+  // which actor is under a screen point, or -1
+  pick(cx, cy) {
+    if (!this.actors.length) return -1;
+    const b = this.r.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((cx - b.left) / b.width * 2 - 1, -(cy - b.top) / b.height * 2 + 1), this.cam);
+    const hit = ray.intersectObjects(this.actors.filter(g => g.visible), true)[0];
+    if (!hit) return -1;
+    let o = hit.object; while (o && !this.actors.includes(o)) o = o.parent;
+    return this.actors.indexOf(o);
   }
 
   setState(st, snap = false) {
@@ -297,6 +306,7 @@ export class Renderer {
       const target = u.alive ? (moving ? Math.abs(Math.sin(t * 18)) * 0.08 : 0) : u.fell ? -1.2 : 0;
       g.position.y = lerp(g.position.y, target, u.alive ? 0.5 : k * 0.5);
       if (!u.alive) { g.scale.setScalar(Math.max(0.01, g.scale.x - dt * 1.2)); if (g.scale.x < 0.05) g.visible = false; }
+      animate(g, dt);
     }
     for (const m of this.boxes) {
       const u = m.userData; if (u.tx == null) continue;

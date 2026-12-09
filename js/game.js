@@ -6,6 +6,7 @@ import { THEMES, THEME_ORDER, UNLOCK } from './themes.js';
 import { Renderer } from './render.js';
 import { Guide, Manual } from './guide.js';
 import { Music, audioCtx } from './music.js';
+import { CATS, ITEMS, DEFAULT_LOOK, item, isFree, bodyColor, cleanLook, setWorn, Mannequin, thumb } from './wardrobe.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,7 +21,8 @@ const QR = [15, 25, 40];
 const MODS = ['none', 'tight', 'gemrun'];
 
 const fresh = () => ({ stars: {}, sand: 30, theme: 'toy', themes: { toy: 1 }, login: { last: '', streak: 0, claimed: '' }, maxStreak: 0,
-  daily: null, stats: { clears: 0, paradox: 0, pushes: 0, echoes: 0 }, sound: true, music: true, musicVol: 0.6, seen: Date.now(), last: '1-1', tut: {}, sandLog: [] });
+  daily: null, stats: { clears: 0, paradox: 0, pushes: 0, echoes: 0 }, sound: true, music: true, musicVol: 0.6, seen: Date.now(), last: '1-1', tut: {}, sandLog: [],
+  look: { ...DEFAULT_LOOK }, owned: {}, draft: {} });
 let S = fresh();
 let changed = () => {}, dailyCb = null;
 const mark = () => { changed(); badges(); };
@@ -60,7 +62,7 @@ function openSand() {
   $('#sandDlg').innerHTML = `<div class="card sandcard">
     <h2 id="sandT"><i class="hg" aria-hidden="true"></i>${esc(t('sand'))} <b>${S.sand}</b></h2>
     <h3>${esc(t('sd.earn'))}</h3><ul class="sd-rules">${['star', 'daily', 'login', 'quest', 'chest'].map(k => `<li>${esc(t('sd.' + k))}</li>`).join('')}</ul>
-    <h3>${esc(t('sd.spend'))}</h3><ul class="sd-rules"><li>${esc(t('sd.hint', { n: HINT_COST }))}</li></ul>
+    <h3>${esc(t('sd.spend'))}</h3><ul class="sd-rules"><li>${esc(t('sd.hint', { n: HINT_COST }))}</li><li>${esc(t('sd.buy'))}</li></ul>
     <h3>${esc(t('sd.log'))}</h3>${log.length ? `<ol class="sd-log">${log.map(e => `<li><span>${esc(t('sr.' + e.r, e.v || {}))}</span><time>${when(e.at)}</time><b class="${e.n > 0 ? 'up' : 'down'}">${e.n > 0 ? '+' : '−'}${Math.abs(e.n)}</b></li>`).join('')}</ol>` : `<p class="muted">${esc(t('sd.none'))}</p>`}
     <div class="row"><button type="button" class="pri" data-x>${esc(t('gDone'))}</button></div></div>`;
   $('#sandDlg').hidden = false; sfx('ui'); $('#sandDlg [data-x]').focus({ preventScroll: true });
@@ -83,6 +85,28 @@ function sfx(kind) {
     if (kind === 'paradox' || kind === 'death') o.frequency.exponentialRampToValueAtTime(notes[0] * 0.5, now + notes[1]);
     g.gain.setValueAtTime(0.12, now); g.gain.exponentialRampToValueAtTime(0.0001, now + notes[1]);
     o.connect(g).connect(ac.destination); o.start(now); o.stop(now + notes[1] + 0.02);
+  } catch (e) { /* audio blocked */ }
+}
+// the character's little voice: a few sliding notes, [from Hz, to Hz, length, start]
+const VOICE = {
+  boing: [[280, 720, 0.09, 0], [720, 360, 0.16, 0.09]], giggle: [[900, 1100, 0.06, 0], [960, 1180, 0.06, 0.08], [1020, 1260, 0.08, 0.16]],
+  whee: [[420, 1300, 0.35, 0]], eep: [[1200, 1600, 0.07, 0], [1300, 1750, 0.07, 0.09]], la: [[660, 660, 0.12, 0], [880, 880, 0.18, 0.13]],
+  hmph: [[260, 170, 0.18, 0]], dizzy: [[600, 420, 0.15, 0], [520, 700, 0.15, 0.15], [640, 380, 0.2, 0.3]], yawn: [[420, 240, 0.7, 0]],
+  pop: [[500, 1100, 0.08, 0], [1320, 1320, 0.07, 0.1], [1568, 1568, 0.07, 0.17], [1976, 1976, 0.12, 0.24]],
+  yay: [[784, 784, 0.1, 0], [988, 988, 0.1, 0.1], [1175, 1568, 0.25, 0.2]], wink: [[880, 1320, 0.08, 0]],
+};
+function voice(kind) {
+  if (!S.sound || !VOICE[kind]) return;
+  try {
+    ac ||= audioCtx(); if (ac.state !== 'running') ac.resume();
+    const t0 = ac.currentTime;
+    for (const [f0, f1, d, at] of VOICE[kind]) {
+      const o = ac.createOscillator(), g = ac.createGain(), s = t0 + at;
+      o.type = kind === 'yawn' ? 'sine' : 'triangle';
+      o.frequency.setValueAtTime(f0, s); o.frequency.exponentialRampToValueAtTime(f1, s + d);
+      g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.11, s + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, s + d);
+      o.connect(g).connect(ac.destination); o.start(s); o.stop(s + d + 0.02);
+    }
   } catch (e) { /* audio blocked */ }
 }
 
@@ -108,6 +132,9 @@ function themeOpen(k) {
 }
 function checkUnlocks() {
   for (const k of THEME_ORDER) if (!S.themes[k] && themeOpen(k)) { S.themes[k] = 1; toast(t('themeNew', { n: t('th.' + k) }), t('themeNewD')); }
+  for (const c of CATS) for (const it of ITEMS[c]) if (it.need && !S.owned[c + ':' + it.id] && needHave(it.need) >= needGoal(it.need)) {
+    S.owned[c + ':' + it.id] = 1; toast(t('lookNew', { n: itemName(c, it.id) }), t('lookNewD'));
+  }
 }
 function applyTheme(k) {
   if (!themeOpen(k)) k = 'toy';
@@ -118,6 +145,113 @@ function applyTheme(k) {
   renderer.setTheme(th); Music.theme(k);
   if (P) { renderer.setActors(P.echoes.length + 1); renderer.setState(last(), true); paths(); }
 }
+
+/* ---------- wardrobe ---------- */
+const starCount = () => Object.values(S.stars).reduce((a, b) => a + b, 0);
+const needGoal = n => (n.kind === 'chapter' ? CHAPTERS[n.n - 1].levels.length : n.n);
+function needHave(n) {
+  if (n.kind === 'stars') return starCount();
+  if (n.kind === 'paradox') return S.stats.paradox;
+  if (n.kind === 'streak') return S.maxStreak;
+  return CHAPTERS[n.n - 1].levels.filter(id => S.stars[id]).length;
+}
+const needText = n => t('need.' + n.kind, { n: n.n, h: Math.min(needHave(n), needGoal(n)), m: needGoal(n) });
+const itemName = (c, id) => t('it.' + c + '.' + id);
+const owns = (c, id) => isFree(item(c, id)) || !!S.owned[c + ':' + id];
+// dress the room's characters (and the manual's) in the saved look
+function wearLook() { setWorn(S.look, bodyColor(S.look)); if (P) { renderer.setActors(P.echoes.length + 1); renderer.setState(last(), true); } }
+
+let mirrorView = null;
+// Picks in the wardrobe: an owned item is worn at once; an unowned one goes into the draft (S.draft, { cat: id }),
+// shown on the mirror on top of what you wear. The draft stays between visits until it is bought or cleared.
+const cl = { cat: 'face' };
+const draft = () => S.draft || (S.draft = {});
+const shownLook = () => ({ ...S.look, ...draft() });
+const draftItems = () => CATS.filter(c => draft()[c]).map(c => ({ cat: c, id: draft()[c], it: item(c, draft()[c]) }));
+const draftCost = () => draftItems().reduce((n, d) => n + (d.it.price || 0), 0);
+function closetOpen() {
+  mirrorView ||= new Mannequin($('#clStage'), () => { const r = mirrorView.poke(); if (r) voice(r.v); });
+  mirrorView.start();
+  const L = shownLook(); mirrorView.show(THEMES[S.theme], bodyColor(L) ?? THEMES[S.theme].me, L, false);
+}
+function dressUp() { const L = shownLook(); mirrorView.show(THEMES[S.theme], bodyColor(L) ?? THEMES[S.theme].me, L, true); voice('pop'); }
+function closetRender() {
+  const th = THEMES[S.theme], L = shownLook(), col = bodyColor(L) ?? th.me, c = cl.cat;
+  $('#clTabs').innerHTML = CATS.map(k => `<button type="button" role="tab" data-cat="${k}" aria-selected="${k === c}">${esc(t('cl.' + k))}${draft()[k] ? '<i class="cl-dot" aria-hidden="true"></i>' : ''}</button>`).join('');
+  const base = { ...DEFAULT_LOOK, color: L.color };
+  $('#clGrid').innerHTML = ITEMS[c].map(it => {
+    const own = owns(c, it.id), picked = draft()[c] === it.id, on = !draft()[c] && S.look[c] === it.id;
+    const pic = thumb(th, S.theme, c === 'color' ? it.c ?? th.me : col, { ...base, [c]: it.id }, c);
+    const tag = own ? '' : `<span class="tag">${it.price ? '⏳' + it.price : '🔒'}</span>`;
+    return `<button type="button" class="cl-item${on ? ' on' : ''}${picked ? ' try' : ''}${own ? '' : ' lock'}" data-id="${it.id}" aria-pressed="${on || picked}">`
+      + `<img alt="" src="${pic}">${tag}<small>${esc(itemName(c, it.id))}</small></button>`;
+  }).join('');
+  closetBar();
+}
+function closetBar() {
+  const d = draftItems(), buyable = d.filter(x => x.it.price);
+  let h;
+  if (d.length) {
+    h = `<b>${esc(t('cl.draft', { n: d.length }))}</b><span class="muted">${buyable.length ? esc(t('cl.total', { n: draftCost() })) : '🔒 ' + esc(t('buy.lockOnly'))}</span>`
+      + `<button type="button" class="pri" data-buy ${buyable.length ? '' : 'disabled'}>${esc(t('cl.buyAll'))}</button><button type="button" data-clear>${esc(t('cl.clear'))}</button>`;
+  } else h = `<b>${esc(itemName(cl.cat, S.look[cl.cat]))}</b><span class="muted">${esc(t('cl.wearing'))}</span>`;
+  $('#clBar').innerHTML = h + `<button type="button" data-shuffle>🎲 ${esc(t('cl.random'))}</button>`;
+}
+$('#clTabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-cat]'); if (!b) return;
+  cl.cat = b.dataset.cat; sfx('ui'); closetRender();
+});
+$('#clGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  const c = cl.cat, id = b.dataset.id;
+  if (owns(c, id)) {
+    if (S.look[c] === id && !draft()[c]) { mirrorView.react({ face: 'joy', anim: 'hop', dur: 0.6 }); voice('boing'); return; }
+    S.look = { ...S.look, [c]: id }; delete draft()[c]; wearLook();
+  } else if (draft()[c] === id) delete draft()[c]; // tap a picked item again to take it off
+  else draft()[c] = id;
+  mark(); dressUp(); closetRender();
+});
+$('#clBar').addEventListener('click', e => {
+  if (e.target.closest('[data-buy]')) openBuy();
+  else if (e.target.closest('[data-clear]')) { S.draft = {}; mark(); dressUp(); closetRender(); }
+  else if (e.target.closest('[data-shuffle]')) {
+    const L = {};
+    for (const c of CATS) { const mine = ITEMS[c].filter(it => owns(c, it.id)); L[c] = mine[Math.floor(Math.random() * mine.length)].id; }
+    S.look = L; S.draft = {}; wearLook(); mark(); dressUp(); closetRender();
+  }
+});
+
+// the purchase check: every part of the outfit, what is owned, what it costs, what can't be bought yet
+const buyOpen = () => !$('#buyDlg').hidden;
+function openBuy() {
+  const th = THEMES[S.theme], L = shownLook(), d = draft(), cost = draftCost(), short = cost - S.sand;
+  const rows = CATS.map(c => {
+    const id = L[c], it = item(c, id), st = !d[c] ? `<em class="own">${esc(t('buy.owned'))}</em>`
+      : it.price ? `<em class="cost">⏳${it.price}</em>` : `<em class="lock">🔒 ${esc(needText(it.need))}<br><small>${esc(t('buy.skip'))}</small></em>`;
+    return `<li><span>${esc(t('cl.' + c))}</span><b>${esc(itemName(c, id))}</b>${st}</li>`;
+  }).join('');
+  $('#buyDlg').innerHTML = `<div class="card buycard">
+    <h2 id="buyT">${esc(t('buy.t'))}</h2>
+    <div class="buy-body"><img alt="" src="${thumb(th, S.theme, bodyColor(L) ?? th.me, L, 'all')}"><ul class="buy-list">${rows}</ul></div>
+    <p class="buy-sum">${esc(t('buy.sum', { n: cost, m: S.sand }))}</p>
+    <div class="row"><button type="button" data-x>${esc(t('buy.no'))}</button>
+    <button type="button" class="pri" data-go ${short > 0 ? 'disabled' : ''}>${esc(short > 0 ? t('cl.short', { n: short }) : t('buy.go', { n: cost }))}</button></div></div>`;
+  $('#buyDlg').hidden = false; sfx('ui');
+  ($('#buyDlg [data-go]:not(:disabled)') || $('#buyDlg [data-x]')).focus({ preventScroll: true });
+}
+function closeBuy() { $('#buyDlg').hidden = true; }
+$('#buyDlg').addEventListener('click', e => {
+  if (e.target.id === 'buyDlg' || e.target.closest('[data-x]')) { closeBuy(); sfx('ui'); return; }
+  if (!e.target.closest('[data-go]')) return;
+  const buy = draftItems().filter(x => x.it.price), cost = draftCost();
+  if (!buy.length || S.sand < cost) return;
+  addSand(-cost, 'buy', { n: buy.map(x => itemName(x.cat, x.id)).join(t('buy.and')) });
+  const look = { ...S.look };
+  for (const x of buy) { S.owned[x.cat + ':' + x.id] = 1; look[x.cat] = x.id; }
+  S.look = look; S.draft = {}; // anything still locked goes back to what you were wearing
+  wearLook(); mark(); closeBuy();
+  dressUp(); mirrorView.react({ face: 'love', anim: 'hop', dur: 0.7, hold: 1.4 }); voice('yay'); closetRender();
+});
 
 /* ---------- daily ---------- */
 function dailyPick(date) {
@@ -197,7 +331,7 @@ function paths() {
 }
 
 function act(a) {
-  if (!P || P.busy || !$('#modal').hidden || !$('#shelf').hidden || Manual.isOpen() || sandOpen()) return;
+  if (!P || P.busy || !$('#modal').hidden || !$('#shelf').hidden || Manual.isOpen() || sandOpen() || buyOpen()) return;
   if (P.cut) { toast(t('cutHelp')); return; }
   if (P.mine.length >= P.def.steps) return;
   const prev = last();
@@ -209,13 +343,15 @@ function act(a) {
   const me = next.actors[next.actors.length - 1];
   const doorMoved = Object.keys(next.open).some(k => next.open[k] !== prev.open[k]);
   sfx(next.pushes > prev.pushes ? 'push' : doorMoved ? 'door' : a === 'W' ? 'wait' : me.blocked ? 'bump' : 'step');
+  if (me.blocked && a !== 'W') renderer.react(-1, { face: 'ouch', anim: 'shake', dur: 0.4, hold: 0.5 });
   if (next.pushes > prev.pushes) { S.stats.pushes += next.pushes - prev.pushes; bump('push', next.pushes - prev.pushes); }
   $('#tip').hidden = true;
   if (next.dead) {
     P.busy = true; Music.fx('stop');
     const echo = next.dead.who < P.echoes.length, why = next.dead.why;
-    if (echo) { S.stats.paradox++; bump('paradox'); renderer.burst('paradox'); sfx('paradox'); banner(t('paradox'), t(why === 'pit' ? 'paradoxPit' : why === 'seen' ? 'paradoxSeen' : 'paradoxLaser')); }
-    else { renderer.burst('death'); sfx('death'); banner(t('youDied'), t(why === 'pit' ? 'diedPit' : 'diedLaser')); }
+    if (echo) { S.stats.paradox++; bump('paradox'); checkUnlocks(); renderer.burst('paradox'); sfx('paradox'); banner(t('paradox'), t(why === 'pit' ? 'paradoxPit' : why === 'seen' ? 'paradoxSeen' : 'paradoxLaser'));
+      renderer.reactAll({ face: 'surprise', anim: 'jump', dur: 0.8, hold: 1.6 }); }
+    else { renderer.burst('death'); sfx('death'); banner(t('youDied'), t(why === 'pit' ? 'diedPit' : 'diedLaser')); renderer.react(-1, { face: 'dizzy', anim: 'wobble', dur: 1.2, hold: 1.6 }); }
     setTimeout(() => { P.busy = false; hideBanner(); resetRound(); }, 1600);
     hud(); if (why === 'seen') Guide.emit('seen'); return;
   }
@@ -252,6 +388,7 @@ function record(auto) {
   S.stats.echoes++; bump('echo'); sfx('record');
   toast(t('recorded', { n: P.echoes.length }));
   resetRound(); mark();
+  renderer.react(P.echoes.length - 1, { face: 'wink', anim: 'hop', dur: 0.6, hold: 1.2 }); voice('wink'); // yesterday's you winks back
   Guide.emit('record');
 }
 function dropEcho() {
@@ -295,12 +432,14 @@ function hint() {
   const st = runRound(P.L, tapes, sol[i]);
   P.hint = { i: P.echoes.length, pts: st.map(s => { const a = s.actors[s.actors.length - 1]; return [a.x, a.y]; }) };
   addSand(-HINT_COST, 'hint'); paths(); mark();
+  renderer.react(-1, { face: 'think', anim: 'nod', dur: 0.9, hold: 1.8 });
   const edits = (P.def.edits || []).map(([e, k, c]) => t('hintEdit', { e: e + 1, c: c + 1, k: t('tool.' + k) }));
   toast(t('hintShown'), edits.length ? edits.join('；') : i > 0 ? t('hintWarn') : '');
 }
 
 function win(st) {
   P.busy = true; sfx('win'); renderer.burst('win'); Music.fx('win');
+  renderer.reactAll({ face: 'joy', anim: 'party', loop: true, hold: 600, stagger: 0.12 }); // everyone dances until the card is closed
   Guide.emit('win');
   // stars: 1 for clearing, +1 if the winning round took no more than the step goal, +1 for the gem
   const ech = P.echoes.length - P.locked, steps = P.mine.length, fast = steps <= P.def.goal, stars = 1 + (fast ? 1 : 0) + (st.gem ? 1 : 0);
@@ -399,20 +538,22 @@ function showTip(s) { const el = $('#tip'); el.textContent = s || ''; el.hidden 
 // one panel, three views: 'levels' = the tape shelf, 'today' = daily challenge + rewards, 'back' = settings (rear panel)
 let sheet = '';
 function openSheet(k) {
-  sheet = k === 'settings' ? 'back' : k === 'today' ? 'today' : 'levels';
-  $('#shelf').hidden = false; $('#front').scrollTop = 0; renderSheet(); sfx('ui'); Music.mode('menu');
+  sheet = k === 'settings' ? 'back' : k === 'today' || k === 'closet' ? k : 'levels';
+  $('#shelf').hidden = false; $('#front').scrollTop = 0; $('#closet').scrollTop = 0; renderSheet(); sfx('ui'); Music.mode('menu');
+  if (sheet === 'closet') closetOpen(); else mirrorView?.stop();
   $('#shelfX').focus({ preventScroll: true });
   if (sheet === 'levels') $('#front .tape.cur')?.scrollIntoView({ block: 'center' });
 }
-function closeSheet() { sheet = ''; $('#shelf').hidden = true; Music.mode('level'); }
+function closeSheet() { sheet = ''; closeBuy(); mirrorView?.stop(); $('#shelf').hidden = true; Music.mode('level'); }
 function renderSheet() {
   if (!sheet) return;
-  const back = sheet === 'back';
-  $('#shelfT').textContent = t(back ? 'settings' : sheet === 'today' ? 'tab.today' : 'shelfT');
+  const back = sheet === 'back', closet = sheet === 'closet';
+  $('#shelfT').textContent = t(back ? 'settings' : closet ? 'closet' : sheet === 'today' ? 'tab.today' : 'shelfT');
   $('#shelf').classList.toggle('flipped', back);
   $('#shelf .sandchip').style.display = sheet === 'levels' ? 'none' : ''; // the shelf is only for picking a room
-  $('#front').hidden = back; $('#back').hidden = !back;
+  $('#front').hidden = back || closet; $('#back').hidden = !back; $('#closet').hidden = !closet;
   if (back) settingsRender();
+  else if (closet) closetRender();
   else { const y = $('#front').scrollTop; $('#front').innerHTML = sheet === 'today' ? todayHTML() : shelvesHTML(); $('#front').scrollTop = y; }
   updCD();
 }
@@ -524,6 +665,7 @@ const release = () => { clearInterval(hold); hold = null; };
 window.addEventListener('keydown', e => {
   if (e.target.closest?.('input,select,textarea') || !$('#auth').hidden || Manual.isOpen()) return;
   if (sandOpen()) { if (e.key === 'Escape') closeSand(); return; }
+  if (buyOpen()) { if (e.key === 'Escape') closeBuy(); return; }
   if (e.key === 'Escape') { if (!$('#shelf').hidden) closeSheet(); else if (P && P.cut) setCut(false); return; }
   if ((e.key === 'c' || e.key === 'C') && P && (P.def.cuts || 0) > 0 && $('#shelf').hidden) { setCut(!P.cut); return; }
   if (!$('#shelf').hidden) return;
@@ -543,10 +685,30 @@ let sw = null;
 stage.addEventListener('pointerdown', e => { if (e.target.closest('button,.dock,.sticker,.modal')) return; sw = { x: e.clientX, y: e.clientY }; });
 stage.addEventListener('pointerup', e => {
   if (!sw) return;
-  const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y, far = Math.max(Math.abs(dx), Math.abs(dy)); sw = null;
+  if (far < 10) { poke(e.clientX, e.clientY); return; }
+  if (far < 24) return;
   act(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'));
 });
+// a tap on a character (you or an echo) gets a reaction; it is not a move and never touches the tape
+function poke(x, y) {
+  if (!P || !$('#modal').hidden || !$('#shelf').hidden || Manual.isOpen() || sandOpen()) return;
+  const i = renderer.pick(x, y); if (i < 0) return;
+  const r = renderer.poke(i); if (r) voice(r.v); // null while it is still dizzy
+}
+let hov = 0;
+stage.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || sw) return;
+  const n = performance.now(); if (n - hov < 90) return; hov = n;
+  stage.style.cursor = !e.target.closest('button,.dock,.sticker,.modal') && renderer.pick(e.clientX, e.clientY) >= 0 ? 'pointer' : '';
+});
+// left alone for a while, you yawn and get sleepy eyes until the next key or tap
+let lastInput = performance.now(), dozing = false;
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { lastInput = performance.now(); if (dozing) { dozing = false; renderer.setIdle(-1, null); } }, true);
+function doze() {
+  if (dozing || !P || P.busy || !$('#shelf').hidden || !$('#modal').hidden || Manual.isOpen() || performance.now() - lastInput < 20000) return;
+  dozing = true; renderer.react(-1, { face: 'yawn', anim: 'squish', dur: 1.2, hold: 1.6 }); renderer.setIdle(-1, 'sleepy');
+}
 for (const b of document.querySelectorAll('[data-dir]')) {
   b.addEventListener('pointerdown', e => { e.preventDefault(); press(b.dataset.dir); });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, release);
@@ -584,6 +746,9 @@ function normalise(d) {
   s.stats = Object.assign(fresh().stats, (d && d.stats) || {});
   s.themes = Object.assign({ toy: 1 }, (d && d.themes) || {});
   s.tut = Object.assign({}, (d && d.tut) || {});
+  s.look = cleanLook(d && d.look);
+  s.owned = Object.assign({}, (d && d.owned) || {});
+  s.draft = Object.fromEntries(Object.entries((d && d.draft) || {}).filter(([c, id]) => ITEMS[c] && ITEMS[c].some(x => x.id === id)));
   return s;
 }
 
@@ -594,15 +759,17 @@ export const Game = {
       play: () => P, simulate: sol => runRound(P.L, P.echoes, sol), guide3d: x => renderer.setGuide(x), refit: () => fitView() });
     Music.set(S.music, S.musicVol);
     rollDay();
+    checkUnlocks();
+    setWorn(S.look, bodyColor(S.look));
     applyTheme(S.theme);
     startLevel(ORDER.find(id => !S.stars[id]) || S.last || '1-1'); // pick up at the first room not yet beaten
-    setInterval(() => { if (rollDay()) renderSheet(); updCD(); }, 1000);
+    setInterval(() => { if (rollDay()) renderSheet(); updCD(); doze(); }, 1000);
     onLang(() => { hud(); renderSheet(); if (P && !$('#tip').hidden) showTip(P.daily ? modText() : t('tip.' + P.id)); });
     window.claude?.hot?.snapshot?.(() => S);
     badges();
   },
   state: () => S,
-  adopt(d) { S = normalise(d); rollDay(); checkUnlocks(); applyTheme(S.theme); mark(); renderSheet(); hud(); },
+  adopt(d) { S = normalise(d); rollDay(); checkUnlocks(); setWorn(S.look, bodyColor(S.look)); applyTheme(S.theme); mark(); renderSheet(); hud(); },
   onChange(f) { changed = f; },
   onDaily(f) { dailyCb = f; },
   dailyBest: () => (S.daily && S.daily.best ? { date: S.daily.date, ...S.daily.best } : null),
